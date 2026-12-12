@@ -2,6 +2,7 @@ package updatetool.imdb.resolvement;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import org.tinylog.Logger;
 import updatetool.api.AgentResolvementStrategy;
 import updatetool.common.DatabaseSupport.LibraryType;
@@ -50,6 +51,8 @@ public class NewPlexAgentToImdbResolvement implements AgentResolvementStrategy<I
         // IMDB ID is present
         if(isImdb > -1) {
             toResolve.imdbId = ImdbUtility.extractId(ImdbUtility.IMDB, candidates.get(isImdb));
+            toResolve.imdbCandidates = candidates.stream().filter(c -> c.startsWith("imdb://"))
+                    .map(c -> ImdbUtility.extractId(ImdbUtility.IMDB, c)).filter(Objects::nonNull).distinct().toList();
             return true;
         }
         
