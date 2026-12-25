@@ -35,7 +35,7 @@ dependencies {
     implementation 'org.slf4j:slf4j-simple:2.0.17'
     implementation 'de.mynttt:ezconf:1.1.0'
     implementation 'org.jsoup:jsoup:1.19.1'
-    implementation 'net.minidev:json-smart:2.5.2'
+    implementation 'net.minidev:json-smart:2.6.1'
 
     compileOnly 'com.github.spotbugs:spotbugs-annotations:4.10.5'
 
