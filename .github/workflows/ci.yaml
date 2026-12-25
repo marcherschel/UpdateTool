@@ -154,20 +154,24 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The scenarios in shards of 8: one runner per shard instead of one per scenario.
       - id: list
-        run: echo "list=$(e2e/run.sh --list | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "list=$(e2e/run.sh --list | jq -Rnc '[inputs] | [range(0; length; 8) as $i | .[$i:$i+8]]
+            | length as $n | to_entries | map({name: "shard \(.key + 1)/\($n)", scenarios: (.value | join(" "))})')" >> "$GITHUB_OUTPUT"
 
   # Each scenario runs UpdateTool in the image against a Plex database built from
   # e2e/fixtures, with TMDB/TVDB mocked through Docker DNS aliases and the real IMDb.
+  # A shard runs its scenarios one after another and fails if any of them fails.
   e2e:
-    name: e2e (${{ matrix.scenario }})
+    name: e2e (${{ matrix.shard.name }})
     needs: [image, e2e-scenarios]
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ fromJSON(needs.e2e-scenarios.outputs.list) }}
+        shard: ${{ fromJSON(needs.e2e-scenarios.outputs.list) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -178,15 +182,25 @@ jobs:
           name: image
           path: ${{ runner.temp }}
       - run: docker load -i "$RUNNER_TEMP/image.tar"
-      - name: Run scenario
+      - name: Run scenarios
         env:
-          SCENARIO: ${{ matrix.scenario }}
-        run: e2e/run.sh "$SCENARIO" updatetool:e2e
+          SCENARIOS: ${{ matrix.shard.scenarios }}
+        run: |
+          failed=()
+          for scenario in $SCENARIOS; do
+            echo "::group::$scenario"
+            e2e/run.sh "$scenario" updatetool:e2e || failed+=("$scenario")
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            for scenario in "${failed[@]}"; do echo "::error title=e2e scenario failed::$scenario"; done
+            exit 1
+          fi
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-${{ matrix.scenario }}
+          name: e2e-shard-${{ strategy.job-index }}
           path: |
             e2e/out/*/*.log
             e2e/out/*/*.jsonl
