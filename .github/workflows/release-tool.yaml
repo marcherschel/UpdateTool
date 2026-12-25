@@ -47,7 +47,7 @@ defaults:
 jobs:
   plan:
     name: Plan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
@@ -96,7 +96,7 @@ jobs:
     name: Create tag
     needs: [plan, ci]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.create_tag == 'true' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.skip_tests)) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -115,7 +115,7 @@ jobs:
       ${{ !cancelled() && needs.plan.result == 'success' &&
         (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.skip_tests)) &&
         (needs.tag.result == 'success' || (needs.tag.result == 'skipped' && needs.plan.outputs.create_tag != 'true')) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -221,7 +221,7 @@ jobs:
     name: Sign
     needs: [plan, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -259,7 +259,7 @@ jobs:
     name: GitHub release
     needs: [plan, publish, sign]
     if: ${{ !cancelled() && needs.sign.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
@@ -296,7 +296,7 @@ jobs:
     name: Update VERSION on master
     needs: [plan, github-release]
     if: ${{ !cancelled() && needs.github-release.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
