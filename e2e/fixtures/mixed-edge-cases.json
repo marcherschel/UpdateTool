@@ -1,0 +1,10 @@
+{
+  "_comment": "Expectations for mixed-edge-cases.sql and mixed-edge-cases-rematch.sql, on top of mixed.json (same id: replaced). Field and rating source as in mixed.json.",
+  "items": [
+    {"id": 12, "kind": "movie", "section": 3, "path": "edge-multi-version", "imdb": "tt0043265", "field": "audience_rating"},
+    {"id": 16, "kind": "movie", "section": 3, "path": "edge-duplicate", "imdb": "tt0049291", "field": "audience_rating"},
+    {"id": 900016, "kind": "movie", "section": 3, "path": "edge-duplicate", "imdb": "tt0049291", "field": "audience_rating"},
+    {"id": 59, "kind": "movie", "section": 3, "path": "edge-two-imdb-ids", "imdb": "tt2980210", "field": "audience_rating"},
+    {"id": 62, "kind": "movie", "section": 3, "path": "edge-rematched", "imdb": "tt0071562", "field": "audience_rating"}
+  ]
+}

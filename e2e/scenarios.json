@@ -78,5 +78,15 @@
     "keys": ["tmdb", "tvdb_pin"],
     "runs": 2,
     "expect": ["imdb-tag", "new-tv-agent", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv", "tvdb-only", "new-tv-agent-tvdb", "legacy-tvdb"]
+  },
+  "edge-cases": {
+    "fixture": "mixed",
+    "patches": ["mixed-edge-cases"],
+    "between_runs": ["mixed-edge-cases-rematch"],
+    "runs": 2,
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": [],
+    "expect": ["imdb-tag", "new-tv-agent", "edge-multi-version", "edge-duplicate", "edge-two-imdb-ids", "edge-rematched"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
   }
 }
