@@ -398,7 +398,7 @@ public class ImdbDatabaseSupport {
         }
     }
 
-    @SuppressFBWarnings({"DM_EXIT", "REC_CATCH_EXCEPTION", "DE_MIGHT_IGNORE"})
+    @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     private void internalBatchUpdate(List<ImdbMetadataResult> items, boolean isNewAgent) {
 
         if(config.executeUpdatesOverPlexSqliteBinary()) {
