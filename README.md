@@ -13,17 +13,20 @@ A tool to update the IMDB ratings for Plex libraries that contain movies via the
 ## Important
 
 > [!CAUTION]
-> While recent database issues have been resolved and the tool has proven stable for most users, it should still be used **with caution**.  
+> **UpdateTool writes directly into Plex's SQLite database while Plex is running.** That is only safe if both programs open the database file **the same way**, so they can see each other's file locks. If they can't, both write at once and the database gets corrupted (`database disk image is malformed`).
 >
-> Plex uses **SQLite**, which is not fully ACID-compliant and can become unstable when accessed concurrently by multiple processes.  
+> **Safe:**
+> - UpdateTool and Plex run on the same machine (both natively, or both in Docker on the same Linux host).
+> - Both reach the database through **the exact same path**.
 >
-> While most users experience no issues, this setup can theoretically lead to database corruption — especially when the Plex database is stored on **NFS shares**.
+> **Not safe** (unless you stop Plex while UpdateTool runs):
+> - **Plex installed directly on macOS or Windows, with UpdateTool in Docker** (Docker Desktop, OrbStack, Colima, …). Docker runs in a virtual machine there, which can't see Plex's file locks. Run the UpdateTool jar or GUI directly on the computer instead.
+> - **Unraid with mixed paths**, e.g. Plex using `/mnt/cache/appdata/...` and UpdateTool using `/mnt/user/appdata/...` (or the other way round). Give both containers the same path.
+> - The Plex database on a **network share** (NFS, SMB).
 >
-> **Make sure you take backups of your database when initially testing out this tool on your setup!**
+> **Take a backup of your Plex database before you first try this tool!**
 >
-> Running this tool on a **desktop PC** or in a **shared Docker volume** is considered safe.
->
-> However, functionality may break if the Plex database schema changes or if IMDb stops providing a public rating dataset. In such cases, the tool will safely stop execution without affecting your database.  
+> Functionality may break if the Plex database schema changes or if IMDb stops providing a public rating dataset. In such cases, the tool will safely stop execution without affecting your database.  
 >
 > The author assumes no responsibility for any potential damage to your Plex Media Server database.
 >
