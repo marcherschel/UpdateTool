@@ -31,7 +31,7 @@ dependencies {
     implementation 'com.jayway.jsonpath:json-path:2.9.0'
     implementation 'com.google.code.gson:gson:2.12.1'
     implementation 'org.xerial:sqlite-jdbc:3.49.1.0'
-    implementation 'org.tinylog:tinylog-impl:2.7.0'
+    implementation 'org.tinylog:tinylog-impl:2.8.1'
     implementation 'org.slf4j:slf4j-simple:2.0.17'
     implementation 'de.mynttt:ezconf:1.1.0'
     implementation 'org.jsoup:jsoup:1.19.1'
