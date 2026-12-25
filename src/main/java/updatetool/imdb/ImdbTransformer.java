@@ -24,7 +24,8 @@ public class ImdbTransformer {
         try {
             d = Double.parseDouble(Objects.requireNonNullElse(imdb.exportRating(), ""));
         } catch(NumberFormatException e) {
-            if(ImdbRatingDatasetFactory.SCRAPE_DISABLED.equals(imdb.exportRating())) {
+            if(ImdbRatingDatasetFactory.SCRAPE_DISABLED.equals(imdb.exportRating())
+                    || ImdbRatingDatasetFactory.MIN_VOTES_NOT_REACHED.equals(imdb.exportRating())) {
                 return false;
             }
 

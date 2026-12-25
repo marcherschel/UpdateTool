@@ -88,5 +88,12 @@
     "keys": [],
     "expect": ["imdb-tag", "new-tv-agent", "edge-multi-version", "edge-duplicate", "edge-two-imdb-ids", "edge-rematched"],
     "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
+  },
+  "min-votes": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "MIN_VOTES": "1;3:1000000000"},
+    "keys": [],
+    "expect": ["new-tv-agent"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
   }
 }
