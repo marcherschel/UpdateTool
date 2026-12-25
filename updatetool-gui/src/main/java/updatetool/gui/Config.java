@@ -23,27 +23,27 @@ public class Config implements Serializable {
     public transient static final Path APPLICATION_CONFIG = PROCESS_HOST == OS.WIN ? Paths.get(AppDirsFactory.getInstance().getUserConfigDir(APPLICATION_IDENTIFIER, null, APPLICATION_IDENTIFIER, true)).getParent() : Paths.get(AppDirsFactory.getInstance().getUserConfigDir(APPLICATION_IDENTIFIER, null, APPLICATION_IDENTIFIER, true)).toAbsolutePath();
 
     public static final Config INSTANCE;
-    
+
     private static Config load(String conf) {
         try {
             Files.createDirectories(APPLICATION_CONFIG);
         } catch (IOException e1) {
             e1.printStackTrace();
         }
-        
+
         Logger.info("Loading config: {}", APPLICATION_CONFIG.toAbsolutePath().toString());
-        
+
         if(Files.exists(APPLICATION_CONFIG.resolve(conf))) {
             try(var ois = new ObjectInputStream(Files.newInputStream(APPLICATION_CONFIG.resolve(conf)))) {
                 return (Config) ois.readObject();
             } catch(Exception e) {
-                e.printStackTrace();
-                System.exit(-1);
+                // An unreadable config must not keep the GUI from starting: start over with defaults.
+                Logger.warn("Could not read {}, starting with a default configuration: {}", conf, e.toString());
             }
         }
         return new Config();
     }
-    
+
     static {
         String conf = "CONFIG.SER";
         INSTANCE = load(conf);
@@ -55,18 +55,17 @@ public class Config implements Serializable {
             }
         }));
     }
-    
+
     private Config() {
         init();
     }
-    
+
     private void init() {
         plexFolder = new SimpleStringProperty("");
-        tmdbKey = new SimpleStringProperty(""); 
+        tmdbKey = new SimpleStringProperty("");
         tvdbKey = new SimpleStringProperty("");
         ignoreLibs = new SimpleStringProperty("");
         tvShowOptIn = new SimpleStringProperty("");
-        javabinary = new SimpleStringProperty("");
         hours = new SimpleStringProperty("12");
         plexNativeSqlPath = new SimpleStringProperty("");
         capabilities = new SimpleStringProperty("");
@@ -85,14 +84,13 @@ public class Config implements Serializable {
         tvdbKey.addListener((o, oo, n) -> tvdbKeyV = n.trim());
         ignoreLibs.addListener((o, oo, n) -> ignoreLibsV = n.trim());
         tvShowOptIn.addListener((o, oo, n) -> tvShowOptInV = n.trim());
-        javabinary.addListener((o, oo, n) -> javabinaryV = n.trim());
         useTmdb.addListener((o, oo, n) -> useTmdbV = n);
         useTvdb.addListener((o, oo, n) -> useTvdbV = n);
         ignoreMovies.addListener((o, oo, n) -> ignoreMoviesV = n);
         ignoreTv.addListener((o, oo, n) -> ignoreTvV = n);
         autostartOnOpen.addListener((o, oo, n) -> autostartOnOpenV = n);
     }
-    
+
     private Object readResolve() {
         init();
         plexFolder.set(plexFolderV);
@@ -100,7 +98,6 @@ public class Config implements Serializable {
         tvdbKey.set(tvdbKeyV);
         ignoreLibs.set(ignoreLibsV);
         tvShowOptIn.set(tvShowOptInV);
-        javabinary.set(javabinaryV);
         useTmdb.set(useTmdbV);
         useTvdb.set(useTvdbV);
         ignoreMovies.set(ignoreMoviesV);
@@ -112,26 +109,25 @@ public class Config implements Serializable {
         autostartOnOpen.set(autostartOnOpenV);
         return this;
     }
-    
-    private transient SimpleStringProperty plexFolder, tmdbKey,tvdbKey, ignoreLibs, javabinary, hours, tvShowOptIn, plexNativeSqlPath, capabilities;
+
+    private transient SimpleStringProperty plexFolder, tmdbKey,tvdbKey, ignoreLibs, hours, tvShowOptIn, plexNativeSqlPath, capabilities;
     private transient SimpleBooleanProperty useTmdb,useTvdb,ignoreMovies, ignoreTv, usePlexNativeSql, autostartOnOpen;
 
-    private String 
-        plexFolderV = "", 
-        tmdbKeyV = "", 
-        tvdbKeyV = "", 
+    private String
+        plexFolderV = "",
+        tmdbKeyV = "",
+        tvdbKeyV = "",
         ignoreLibsV = "",
         tvShowOptInV = "",
         hoursV = "12",
-        javabinaryV = "",
         plexNativeSqlPathV = "",
         capabilitiesV = "";
 
     @SuppressWarnings("unused") // We can't remove it not to break configs
-    private boolean  
-        useTmdbV, 
-        useTvdbV, 
-        ignoreMoviesV, 
+    private boolean
+        useTmdbV,
+        useTvdbV,
+        ignoreMoviesV,
         ignoreTvV,
         usePlexNativeSqlV,
         autostartOnOpenV;
@@ -154,10 +150,6 @@ public class Config implements Serializable {
 
     public SimpleStringProperty getIgnoreLibs() {
         return ignoreLibs;
-    }
-
-    public SimpleStringProperty getJavabinary() {
-        return javabinary;
     }
 
     public SimpleBooleanProperty getUseTmdb() {

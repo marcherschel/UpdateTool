@@ -5,14 +5,14 @@ import java.util.Objects;
 
 public abstract class Implementation {
     public final String help, desc, usage, id;
-    
+
     public Implementation(String id, String desc, String usage, String help) {
         this.id = id;
         this.desc = desc;
         this.usage = usage;
         this.help = help;
     }
-    
+
     public abstract void bootstrap(Map<String, String> args) throws Exception;
     public abstract Runnable entryPoint();
     public abstract int scheduleEveryHours();

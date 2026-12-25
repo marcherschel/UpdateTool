@@ -15,7 +15,7 @@ public class URITest {
             assertEquals(l, e.export());
         });
     }
-    
+
     @Test
     public void testUriEncodingNew() throws IOException, URISyntaxException {
         Files.lines(Paths.get(getClass().getResource("/uritestdata_new.txt").toURI())).forEach(l -> {

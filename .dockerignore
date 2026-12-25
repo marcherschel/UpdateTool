@@ -1,0 +1,11 @@
+*
+!gradlew
+!gradle/
+!settings.gradle
+!build.gradle
+!VERSION
+!FLAVOUR
+!src/main/
+!updatetool-gui/build.gradle
+!updatetool-gui/VERSION
+!docker-shared/

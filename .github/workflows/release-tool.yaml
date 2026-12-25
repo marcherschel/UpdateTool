@@ -1,0 +1,317 @@
+name: release-tool
+
+# Tool release, started by hand: Actions -> release-tool -> Run workflow (on master) with the kind
+# of release. The version is never typed by hand (hack/next-version.sh tool). The CI suite runs on
+# the master commit; only when it passes is the bare tag X.Y.Z created on that commit. It publishes:
+#   docker.io/<DOCKER_IMAGE>:X.Y.Z and :latest           linux/amd64 + linux/arm64, with SBOM and
+#                                                       provenance attestations, cosign signature
+#   GitHub release X.Y.Z   UpdateTool-X.Y.Z.jar (provenance + SBOM attestations), its SBOMs
+#                          (.spdx.json, .cdx.json), SHA256SUMS, SHA256SUMS.sigstore.json and the
+#                          provenance bundle UpdateTool-X.Y.Z.intoto.jsonl
+# Last, VERSION on master is set to X.Y.Z (pull request, auto-merged once CI passes): running GUIs and containers treat it as the update
+# channel and download releases/download/X.Y.Z/UpdateTool-X.Y.Z.jar, which exists by then.
+# How to verify a release: README.md#verifying-a-release.
+#
+# Docker Hub: repository variable DOCKERHUB_USERNAME and secret DOCKERHUB_TOKEN (a push token);
+# optional variable DOCKER_IMAGE (default mynttt/updatetool).
+# A manual run with input `tag` re-publishes an existing tag whose run failed (`bump` is ignored).
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Release kind: patch|minor|major (from the latest X.Y.Z tag)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      tag:
+        description: "Optional: publish this existing tag X.Y.Z again instead of a new version"
+        type: string
+        default: ""
+      skip_tests:
+        description: "Publish without running the CI suite first"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tool
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      ref: ${{ steps.plan.outputs.ref }}
+      create_tag: ${{ steps.plan.outputs.create_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Plan
+        id: plan
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "::error::releases are cut from master, not ${GITHUB_REF}"; exit 1
+          fi
+          if [ -z "$INPUT_TAG" ]; then
+            version=$(hack/next-version.sh tool "$BUMP")
+            if git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
+              echo "::error::tag ${version} already exists"; exit 1
+            fi
+            ref=$GITHUB_SHA create_tag=true
+          else
+            version=$INPUT_TAG
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag ${version} is not X.Y.Z"; exit 1; }
+            git rev-parse -q --verify "refs/tags/${version}" >/dev/null || { echo "::error::tag ${version} does not exist"; exit 1; }
+            ref=refs/tags/${version} create_tag=false
+          fi
+          { echo "tag=${version}"; echo "version=${version}"; echo "ref=${ref}"; echo "create_tag=${create_tag}"; } >> "$GITHUB_OUTPUT"
+          echo "release ${version} from ${ref}, create tag: ${create_tag}"
+
+  ci:
+    needs: plan
+    if: ${{ !inputs.skip_tests }}
+    uses: ./.github/workflows/ci.yaml
+    with:
+      ref: ${{ needs.plan.outputs.ref }}
+
+  # The tag only exists once the suite passed on its commit, so a failed run leaves no tag
+  # behind and the next run computes the same version again.
+  tag:
+    name: Create tag
+    needs: [plan, ci]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.create_tag == 'true' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.skip_tests)) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create ${{ needs.plan.outputs.tag }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          SHA: ${{ needs.plan.outputs.ref }}
+        run: gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${TAG}" -f sha="$SHA" >/dev/null
+
+  publish:
+    name: Jar + image
+    needs: [plan, ci, tag]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' &&
+        (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.skip_tests)) &&
+        (needs.tag.result == 'success' || (needs.tag.result == 'skipped' && needs.plan.outputs.create_tag != 'true')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # attestations
+      attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      IMAGE: docker.io/${{ vars.DOCKER_IMAGE || 'mynttt/updatetool' }}
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - name: Check Docker Hub credentials
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ "$HAS_TOKEN" != true ]; then
+            echo "::error::set the repository variable DOCKERHUB_USERNAME and the secret DOCKERHUB_TOKEN (Docker Hub push token)"; exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build jar
+        run: |
+          ./gradlew --no-daemon :jar -Pversion="$VERSION"
+          mkdir -p dist
+          cp "build/libs/UpdateTool-${VERSION}.jar" dist/
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: dist/UpdateTool-${{ env.VERSION }}.jar
+          format: spdx-json
+          output-file: dist/UpdateTool-${{ env.VERSION }}.jar.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: dist/UpdateTool-${{ env.VERSION }}.jar
+          format: cyclonedx-json
+          output-file: dist/UpdateTool-${{ env.VERSION }}.jar.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: provenance
+        with:
+          subject-path: dist/UpdateTool-${{ env.VERSION }}.jar
+      # gh attestation verify UpdateTool-X.Y.Z.jar --repo marcherschel/UpdateTool --predicate-type https://spdx.dev/Document/v2.3
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/UpdateTool-${{ env.VERSION }}.jar
+          sbom-path: dist/UpdateTool-${{ env.VERSION }}.jar.spdx.json
+      - name: Provenance bundle as release asset
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp "$BUNDLE" "dist/UpdateTool-${VERSION}.intoto.jsonl"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push linux/amd64 + linux/arm64
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: updatetool-docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            REVISION=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: SHA256SUMS
+        run: |
+          cd dist
+          sha256sum -- UpdateTool-*.jar UpdateTool-*.json > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # Keyless signatures (GitHub OIDC -> Sigstore): one on the image in Docker Hub, one bundle
+  # for SHA256SUMS. Both verify with the identity in README.md#verifying-a-release.
+  sign:
+    name: Sign
+    needs: [plan, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IDENTITY_REGEXP: ^https://github\.com/${{ github.repository }}/\.github/workflows/release-tool\.yaml@refs/heads/master$
+      OIDC_ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Sign the image
+        env:
+          REF: docker.io/${{ vars.DOCKER_IMAGE || 'mynttt/updatetool' }}@${{ needs.publish.outputs.digest }}
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          printf '%s' "$DOCKERHUB_TOKEN" | cosign login docker.io -u "$DOCKERHUB_USERNAME" --password-stdin
+          cosign sign --yes "$REF"
+          cosign verify "$REF" --certificate-identity-regexp "$IDENTITY_REGEXP" --certificate-oidc-issuer "$OIDC_ISSUER" >/dev/null
+      - name: Sign SHA256SUMS
+        run: |
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+          cosign verify-blob --bundle dist/SHA256SUMS.sigstore.json --certificate-identity-regexp "$IDENTITY_REGEXP" \
+            --certificate-oidc-issuer "$OIDC_ISSUER" dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-signatures
+          path: dist/SHA256SUMS.sigstore.json
+          if-no-files-found: error
+
+  github-release:
+    name: GitHub release
+    needs: [plan, publish, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist*
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          flags=(--generate-notes --verify-tag --latest)
+          # Notes since the previous tool release, never since a gX.Y.Z GUI tag.
+          previous=$(git tag -l '[0-9]*' --sort=-v:refname | grep -vx "$TAG" | head -1 || true)
+          [ -n "$previous" ] && flags+=(--notes-start-tag "$previous")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "UpdateTool $TAG" "${flags[@]}"
+          fi
+
+  # Last: only now do running GUIs and containers see the new version. VERSION moves through a
+  # pull request (octo-sts identity "release", .github/chainguard/release.sts.yaml) that CI checks
+  # and auto-merges like any other change to master.
+  channel:
+    name: Update VERSION on master
+    needs: [plan, github-release]
+    if: ${{ !cancelled() && needs.github-release.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write # octo-sts federation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        id: octo-sts
+        with:
+          scope: ${{ github.repository }}
+          identity: release
+      - name: Pull request for VERSION
+        env:
+          GH_TOKEN: ${{ steps.octo-sts.outputs.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: hack/update-channel.sh VERSION "$VERSION" "Release UpdateTool ${VERSION}"

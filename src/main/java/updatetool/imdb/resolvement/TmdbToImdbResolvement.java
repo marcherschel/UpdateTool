@@ -8,7 +8,7 @@ import updatetool.imdb.ImdbDatabaseSupport.ImdbMetadataResult;
 
 public class TmdbToImdbResolvement implements AgentResolvementStrategy<ImdbMetadataResult> {
     private final TmdbApi api;
-   
+
     public TmdbToImdbResolvement(TmdbApi api) {
         this.api = api;
     }
@@ -18,8 +18,8 @@ public class TmdbToImdbResolvement implements AgentResolvementStrategy<ImdbMetad
         ((AbstractApi) api).resolveImdbIdForItem(toResolve);
         return toResolve.resolved;
     }
-    
+
     public ApiVersion getVersion() {
-        return ((AbstractApi) api).version(); 
+        return ((AbstractApi) api).version();
     }
 }

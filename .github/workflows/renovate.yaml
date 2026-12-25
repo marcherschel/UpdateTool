@@ -1,0 +1,57 @@
+# https://www.chainguard.dev/unchained/running-renovate-as-a-github-action
+# Renovate runs with a short-lived octo-sts token (identity "renovate", policy
+# .github/chainguard/renovate.sts.yaml) instead of a stored PAT. The token can edit workflow
+# files, which the GITHUB_TOKEN cannot, so action pin and base image updates work.
+name: Renovate Dependency Updates
+
+on:
+  workflow_dispatch:
+  # Once a day.
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    name: Renovate
+    # GitHub-hosted on purpose: this repository is public, and self-hosted runners must not be
+    # reachable from workflows of fork pull requests.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      id-token: write # required for federation
+      contents: write
+
+    steps:
+      - uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        id: octo-sts
+        with:
+          scope: ${{ github.repository }}
+          identity: renovate
+
+      - name: Run Renovate
+        uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
+        env:
+          RENOVATE_TOKEN: ${{ steps.octo-sts.outputs.token }}
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+
+      # Renovate merges at most a couple of green PRs per run. Hand every open Renovate PR to
+      # GitHub auto-merge instead: GitHub merges each one as soon as the required checks of
+      # master pass. A PR with failing checks keeps waiting until a fix turns it green.
+      - name: GitHub auto-merge for all Renovate PRs
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ steps.octo-sts.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          prs=$(gh pr list --repo "$REPO" --state open --author app/octo-sts --limit 200 \
+            --json number,headRefName,autoMergeRequest,isDraft \
+            --jq '.[] | select((.headRefName | startswith("renovate/")) and .autoMergeRequest == null and (.isDraft | not)) | .number')
+          for pr in $prs; do
+            gh pr merge "$pr" --repo "$REPO" --auto --squash ||
+              echo "::warning::could not enable auto-merge on #${pr}"
+          done
+          echo "auto-merge requested for: ${prs:-none}"

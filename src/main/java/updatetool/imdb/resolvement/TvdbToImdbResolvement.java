@@ -10,16 +10,16 @@ public class TvdbToImdbResolvement implements AgentResolvementStrategy<ImdbMetad
     private final TvdbApi api;
 
     public TvdbToImdbResolvement(TvdbApi api) {
-        this.api = api;        
+        this.api = api;
     }
-    
+
     @Override
     public boolean resolve(ImdbMetadataResult toResolve) {
         ((AbstractApi) api).resolveImdbIdForItem(toResolve);
         return toResolve.resolved;
     }
-    
+
     public ApiVersion getVersion() {
-        return ((AbstractApi) api).version(); 
+        return ((AbstractApi) api).version();
     }
 }

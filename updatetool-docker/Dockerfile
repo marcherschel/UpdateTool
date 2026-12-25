@@ -1,16 +1,46 @@
-FROM openjdk:11-jre-slim AS build
-RUN apt-get update && apt-get install -y wget binutils xz-utils tree
-WORKDIR /usr/app
-COPY docker-shared/*.sh /usr/app/
-RUN /usr/app/download.sh
-RUN /usr/app/plexSqliteBinaries.sh
+# syntax=docker/dockerfile:1
+# Multi-arch image (linux/amd64, linux/arm64). Build from the repository root:
+#   docker buildx build -f updatetool-docker/Dockerfile --build-arg VERSION=X.Y.Z .
+# The jar is built from source here, so the image's SBOM and provenance describe what it runs.
 
-FROM eclipse-temurin:21.0.6_7-jdk AS deploy
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS build
+ARG VERSION=
+WORKDIR /src
+COPY gradlew settings.gradle build.gradle VERSION ./
+COPY gradle/ gradle/
+COPY updatetool-gui/build.gradle updatetool-gui/VERSION updatetool-gui/
+COPY src/ src/
+RUN --mount=type=cache,target=/root/.gradle \
+    sh ./gradlew --no-daemon -q :jar ${VERSION:+-Pversion=$VERSION} \
+ && cp build/libs/UpdateTool-*.jar /tool.jar \
+ && cp build/generated/resources/version/VERSION /VERSION
+
+# Plex's own SQLite build (with ICU), used for all writes to the Plex database.
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS plex
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates wget binutils xz-utils \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /usr/app
-COPY VERSION /usr/app/
-COPY --from=build /usr/app/plexsqlitedriver /usr/app/plexsqlitedriver
-COPY --from=build /usr/app/tool.jar /usr/app/
-COPY docker-shared/*.sh /usr/app/
+COPY FLAVOUR docker-shared/plexSqliteBinaries.sh ./
+RUN ./plexSqliteBinaries.sh "$(cat FLAVOUR)"
+
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="UpdateTool" \
+      org.opencontainers.image.description="Updates IMDB ratings in Plex Media Server libraries" \
+      org.opencontainers.image.source="https://github.com/marcherschel/UpdateTool" \
+      org.opencontainers.image.licenses="GPL-3.0-only" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
+# wget: version hint in bootstrap.sh, tree: DOCKER_DEBUG_PRINT_TREE_OF_PLEX_PATHS
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends wget tree \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /usr/app
+COPY --from=plex /usr/app/plexsqlitedriver /usr/app/plexsqlitedriver
+COPY --from=build /tool.jar /VERSION /usr/app/
+COPY docker-shared/bootstrap.sh docker-shared/entry.sh /usr/app/
 VOLUME /config
 WORKDIR /config
-ENTRYPOINT /usr/app/entry.sh
+ENTRYPOINT ["/usr/app/entry.sh"]

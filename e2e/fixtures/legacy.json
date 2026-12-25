@@ -1,0 +1,301 @@
+{
+ "fixture": "legacy",
+ "items": [
+  {
+   "id": 113,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt0078243",
+   "field": "rating"
+  },
+  {
+   "id": 326,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt0328832",
+   "field": "rating"
+  },
+  {
+   "id": 997,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt2608732",
+   "field": "rating"
+  },
+  {
+   "id": 1551,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt1320253",
+   "field": "rating"
+  },
+  {
+   "id": 1963,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt0119167",
+   "field": "rating"
+  },
+  {
+   "id": 2031,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt3450650",
+   "field": "rating"
+  },
+  {
+   "id": 2035,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt0080678",
+   "field": "rating"
+  },
+  {
+   "id": 2599,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt0097742",
+   "field": "rating"
+  },
+  {
+   "id": 3011,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt1220634",
+   "field": "rating"
+  },
+  {
+   "id": 28736,
+   "kind": "show",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt1520211",
+   "field": "rating"
+  },
+  {
+   "id": 28737,
+   "kind": "season",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 28738,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt1589921",
+   "field": "rating"
+  },
+  {
+   "id": 28739,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt1628064",
+   "field": "rating"
+  },
+  {
+   "id": 28740,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt1628065",
+   "field": "rating"
+  },
+  {
+   "id": 28744,
+   "kind": "season",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 28745,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt1790548",
+   "field": "rating"
+  },
+  {
+   "id": 28746,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt1804266",
+   "field": "rating"
+  },
+  {
+   "id": 28747,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt1804267",
+   "field": "rating"
+  },
+  {
+   "id": 29240,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt2119532",
+   "field": "rating"
+  },
+  {
+   "id": 45184,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt0134084",
+   "field": "rating"
+  },
+  {
+   "id": 45638,
+   "kind": "show",
+   "section": 7,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 45650,
+   "kind": "season",
+   "section": 7,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 45651,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 45652,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 46220,
+   "kind": "show",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt2861424",
+   "field": "rating"
+  },
+  {
+   "id": 46232,
+   "kind": "season",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 46233,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt4462494",
+   "field": "rating"
+  },
+  {
+   "id": 46234,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt4832254",
+   "field": "rating"
+  },
+  {
+   "id": 46235,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt4832260",
+   "field": "rating"
+  },
+  {
+   "id": 46243,
+   "kind": "season",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 46244,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt2169080",
+   "field": "rating"
+  },
+  {
+   "id": 46245,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt3333824",
+   "field": "rating"
+  },
+  {
+   "id": 46246,
+   "kind": "episode",
+   "section": 7,
+   "path": "legacy-tvdb",
+   "imdb": "tt3333828",
+   "field": "rating"
+  },
+  {
+   "id": 47843,
+   "kind": "movie",
+   "section": 1,
+   "path": "legacy-imdb",
+   "imdb": "tt2737304",
+   "field": "rating"
+  },
+  {
+   "id": 49436,
+   "kind": "movie",
+   "section": 22,
+   "path": "tmdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 49444,
+   "kind": "movie",
+   "section": 22,
+   "path": "no-resolver",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 49456,
+   "kind": "movie",
+   "section": 22,
+   "path": "no-resolver",
+   "imdb": null,
+   "field": "rating"
+  }
+ ]
+}

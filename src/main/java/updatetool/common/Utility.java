@@ -15,7 +15,7 @@ public class Utility {
     public static boolean areEqualDouble(double a, double b, int precision) {
         return Math.abs(a - b) <= Math.pow(10, -precision);
     }
-    
+
     public static String humanReadableFormat(Duration duration) {
         return duration.toString()
                 .substring(2)
@@ -52,19 +52,19 @@ public class Utility {
     public static int parseHourIntOrFallback(String hour, int fallback, String name) {
         boolean error = false;
         int i = -1;
-        
+
         try {
             i = Integer.parseInt(hour);
             error = i <= 0;
         } catch(NumberFormatException e) {
             error = true;
         }
-        
+
         if(error) {
             Logger.error("Invalid parameter for: {} (must be number and > 0)", name);
             return fallback;
         }
-        
+
         return i;
     }
 

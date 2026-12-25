@@ -1,0 +1,211 @@
+name: ci
+
+# Build, unit tests, the standalone GUI (Linux) and the e2e suite against the Docker image.
+# The release workflows call this (workflow_call) before they publish anything.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to test (default: the commit that triggered the caller)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # workflow_call runs share the caller's run; keep them out of the PR group.
+  group: ci-${{ github.workflow_ref }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # A pull request that only moves the update channel (VERSION, updatetool-gui/VERSION), as the
+  # release workflows open after a release, needs no build: the release it points to already
+  # passed the whole suite. Skipping the rest lets "ci ok" pass right away, so those pull
+  # requests always auto-merge instead of waiting on e2e runs against the live IMDb.
+  changes:
+    name: Detect channel-only change
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      channel_only: ${{ steps.decide.outputs.channel_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          channel_only=false
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only "$BASE...$HEAD")
+            if [ -n "$files" ] && ! grep -qvE '^(VERSION|updatetool-gui/VERSION)$' <<<"$files"; then
+              channel_only=true
+            fi
+          fi
+          echo "channel_only=${channel_only}" >> "$GITHUB_OUTPUT"
+          echo "channel-only change: ${channel_only}"
+
+  build:
+    name: Build and unit tests
+    needs: changes
+    if: needs.changes.outputs.channel_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: ./gradlew --no-daemon build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jars
+          path: |
+            build/libs/UpdateTool-*.jar
+            updatetool-gui/build/libs/UpdateTool-GUI-linux-[0-9]*.jar
+          if-no-files-found: error
+
+  gui-standalone:
+    name: Standalone GUI (linux)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jars
+      - name: Package
+        run: |
+          jar=$(ls updatetool-gui/build/libs/UpdateTool-GUI-linux-*.jar)
+          version=${jar##*/UpdateTool-GUI-linux-}; version=${version%.jar}
+          packaging/standalone.sh linux "$version"
+      - name: Install display server
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends xvfb xauth libgtk-3-0t64 libasound2t64 libxtst6 libgl1
+      - name: Check that the GUI starts and its runtime runs UpdateTool
+        run: xvfb-run -a packaging/smoke-test.sh build/libs/UpdateTool-*.jar
+
+  image:
+    name: Docker image
+    needs: changes
+    if: needs.changes.outputs.channel_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: updatetool-docker/Dockerfile
+          platforms: linux/amd64
+          tags: updatetool:e2e
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  e2e-scenarios:
+    name: e2e scenarios
+    needs: changes
+    if: needs.changes.outputs.channel_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - id: list
+        run: echo "list=$(e2e/run.sh --list | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  # Each scenario runs UpdateTool in the image against a Plex database built from
+  # e2e/fixtures, with TMDB/TVDB mocked through Docker DNS aliases and the real IMDb.
+  e2e:
+    name: e2e (${{ matrix.scenario }})
+    needs: [image, e2e-scenarios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(needs.e2e-scenarios.outputs.list) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}
+      - run: docker load -i "$RUNNER_TEMP/image.tar"
+      - name: Run scenario
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: e2e/run.sh "$SCENARIO" updatetool:e2e
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.scenario }}
+          path: |
+            e2e/out/*/*.log
+            e2e/out/*/*.jsonl
+            e2e/out/*/config/*.log
+          retention-days: 7
+
+  # One check to require on master, whatever the scenario matrix contains.
+  ci-ok:
+    name: ci ok
+    if: always()
+    needs: [changes, build, gui-standalone, image, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CHANNEL_ONLY: ${{ needs.changes.outputs.channel_only }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          [ "$CHANGES" = success ] || { echo "change detection did not succeed"; exit 1; }
+          if [ "$CHANNEL_ONLY" = true ]; then echo "channel-only change: nothing to build"; exit 0; fi
+          for r in $RESULTS; do [ "$r" = success ] || { echo "a required job did not succeed: $RESULTS"; exit 1; }; done

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "configMigration": true,
+  "extends": [
+    "config:best-practices",
+    "helpers:pinGitHubActionDigestsToSemver"
+  ],
+  "minimumReleaseAge": "1 day",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "prHourlyLimit": 0,
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": true,
+  "rebaseWhen": "conflicted",
+  "packageRules": [
+    {
+      "description": "Java stays on the 25 LTS line (Docker base images and setup-java): new feature releases are a deliberate migration, not a dependency bump. Patches and digests still flow in.",
+      "matchPackageNames": ["eclipse-temurin", "java"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The Docker base images of the release image move together, so one PR rebuilds and e2e-tests the image once.",
+      "matchFileNames": ["updatetool-docker/Dockerfile"],
+      "matchDatasources": ["docker"],
+      "groupName": "docker base images"
+    },
+    {
+      "description": "JavaFX modules are one release.",
+      "matchPackageNames": ["org.openjfx:**"],
+      "groupName": "javafx"
+    },
+    {
+      "description": "JUnit artifacts are one release.",
+      "matchPackageNames": ["org.junit:**", "org.junit.jupiter:**", "org.junit.platform:**"],
+      "groupName": "junit"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Digest-pinned images in scripts, annotated with a '# renovate:' comment (e2e mock image)",
+      "managerFilePatterns": ["/^e2e/run\\.sh$/"],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>[^\\s]+)\\s+depName=(?<depName>[^\\s]+)\\n[A-Za-z_]+=[^\\s:@]+:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ]
+    }
+  ]
+}

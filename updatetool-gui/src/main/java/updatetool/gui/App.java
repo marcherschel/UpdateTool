@@ -9,10 +9,12 @@ import java.awt.Desktop;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.net.MalformedURLException;
-import java.net.URISyntaxException;
-import java.net.URL;
+import java.io.FileNotFoundException;
+import java.net.URI;
 import java.net.URLConnection;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,7 +55,7 @@ public class App extends Application {
     private static Process process;
     private static Stage stage;
     private static String currentVersion;
-    
+
     private static String readHeader() {
         try {
             currentVersion = new String(App.class.getResourceAsStream("/VERSION").readAllBytes(), StandardCharsets.UTF_8).trim();
@@ -63,31 +65,63 @@ public class App extends Application {
             return "UpdateTool GUI (unknown)";
         }
     }
-    
+
     private static SimpleBooleanProperty running = new SimpleBooleanProperty();
-    
+
     private static final ExecutorService WATCH = Executors.newSingleThreadExecutor(r -> { var t = new Thread(r); t.setDaemon(true); return t; });
     private static final ExecutorService SERVICE = Executors.newSingleThreadExecutor(r -> { var t = new Thread(r); t.setDaemon(true); return t; });
-    private static final String VERSION = "https://raw.githubusercontent.com/mynttt/UpdateTool/master/VERSION";
-    private static final String JAR = "https://github.com/mynttt/UpdateTool/releases/download/%s/UpdateTool-%s.jar";
-    
+    private static final String REPOSITORY = "marcherschel/UpdateTool";
+    private static final String VERSION = "https://raw.githubusercontent.com/" + REPOSITORY + "/master/VERSION";
+    private static final String JAR = "https://github.com/" + REPOSITORY + "/releases/download/%s/UpdateTool-%s.jar";
+    private static final String CHECKSUMS = "https://github.com/" + REPOSITORY + "/releases/download/%s/SHA256SUMS";
+    /** UpdateTool and this GUI need this Java feature release or newer. */
+    private static final int REQUIRED_JAVA = 25;
+
+    /**
+     * The java launcher of the runtime this GUI runs on. For the standalone app that is the bundled runtime,
+     * so no Java installation is needed. UpdateTool runs as a child process of it.
+     */
+    static Path javaLauncher() {
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        return Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java");
+    }
+
+    /** True when running from a jpackage app image, whose runtime sits inside the application. */
+    static boolean bundledRuntime() {
+        return System.getProperty("jpackage.app-version") != null;
+    }
+
+    /** Compares dotted version strings numerically per segment (1.0.10 > 1.0.9). Non-numeric suffixes are ignored. */
+    static int compareVersions(String a, String b) {
+        String[] x = a.trim().split("[.-]"), y = b.trim().split("[.-]");
+        for(int i = 0; i < Math.max(x.length, y.length); i++) {
+            int c = Integer.compare(segment(x, i), segment(y, i));
+            if(c != 0) return c;
+        }
+        return 0;
+    }
+
+    private static int segment(String[] parts, int i) {
+        if(i >= parts.length) return 0;
+        String digits = parts[i].replaceAll("\\D.*", "");
+        return digits.isEmpty() ? 0 : Integer.parseInt(digits);
+    }
+
     private void checkGuiVersion() {
-        var version = "https://raw.githubusercontent.com/mynttt/UpdateTool/master/updatetool-gui/VERSION";
+        var version = "https://raw.githubusercontent.com/" + REPOSITORY + "/master/updatetool-gui/VERSION";
         var path = APPLICATION_CONFIG.resolve("v_gui_tmp");
         try {
             download(version, path);
             var repoVersion = new String(Files.readAllBytes(path), StandardCharsets.UTF_8).trim();
-            int repoInt = Integer.parseInt(repoVersion.replace(".", ""));
-            int currentInt = Integer.parseInt(currentVersion.replace(".", ""));
-            if(currentInt < repoInt) {
+            if(compareVersions(currentVersion, repoVersion) < 0) {
                 Alert alert = new Alert(AlertType.WARNING);
                 alert.setTitle("You're using an outdated GUI version!");
                 alert.setHeaderText("You're using an outdated GUI version!");
                 Hyperlink h = new Hyperlink("Download new version here!");
                 h.setOnAction(e -> {
                     try {
-                        Desktop.getDesktop().browse(new URL(String.format("https://github.com/mynttt/UpdateTool/releases/tag/g%s", repoVersion)).toURI());
-                    } catch (IOException | URISyntaxException e1) {
+                        Desktop.getDesktop().browse(URI.create(String.format("https://github.com/%s/releases/tag/g%s", REPOSITORY, repoVersion)));
+                    } catch (IOException e1) {
                         e1.printStackTrace();
                     }
                 });
@@ -107,7 +141,7 @@ public class App extends Application {
             }
         }
     }
-    
+
     @Override
     public void start(Stage primaryStage) throws Exception {
         primaryStage.getIcons().add(new Image(App.class.getResourceAsStream("/icon.png")));
@@ -131,13 +165,13 @@ public class App extends Application {
             }
         }));
     }
-    
-    @FXML TextField plexFolder, tmdbKey, tvdbKey, ignoreLibs, javabinary, hours, tvshowoptin, plexsqlpath, capabilities;
+
+    @FXML TextField plexFolder, tmdbKey, tvdbKey, ignoreLibs, hours, tvshowoptin, plexsqlpath, capabilities;
     @FXML CheckBox useTmdb, useTvdb, ignoreMovies, ignoreTv, plexsqlcheckbox, autostartChecker;
     @FXML TextArea log;
-    @FXML Label version, status;
+    @FXML Label version, status, javaRuntime;
     @FXML Button start, stop;
-    
+
     @FXML
     void initialize() throws Exception {
         useTmdb.selectedProperty().bindBidirectional(INSTANCE.getUseTmdb());
@@ -150,28 +184,26 @@ public class App extends Application {
         ignoreTv.selectedProperty().bindBidirectional(INSTANCE.getIgnoreTv());
         ignoreLibs.textProperty().bindBidirectional(INSTANCE.getIgnoreLibs());
         tvshowoptin.textProperty().bindBidirectional(INSTANCE.getTvShowOptIn());
-        javabinary.textProperty().bindBidirectional(INSTANCE.getJavabinary());
         plexFolder.textProperty().bindBidirectional(INSTANCE.getPlexFolder());
         hours.textProperty().bindBidirectional(INSTANCE.getHours());
         capabilities.textProperty().bindBidirectional(INSTANCE.getCapabilities());
         plexsqlpath.textProperty().bindBidirectional(INSTANCE.getPlexNativeSqlPath());
         plexsqlcheckbox.selectedProperty().bindBidirectional(INSTANCE.getUsePlexNativeSql());
         autostartChecker.selectedProperty().bindBidirectional(INSTANCE.getAutostartOnOpen());
-        
+
         // Must always be enabled from now on!
         plexsqlcheckbox.setSelected(true);
-        
-        BooleanBinding p = javabinary.textProperty().isEmpty()
-                .or(Bindings.createBooleanBinding(() -> javabinary.getText().trim().isEmpty(), javabinary.textProperty()))
+
+        int javaFeature = Runtime.version().feature();
+        boolean javaOk = javaFeature >= REQUIRED_JAVA && Files.isRegularFile(javaLauncher());
+        javaRuntime.setText(String.format("Java runtime: %s (%s)", Runtime.version(), bundledRuntime() ? "bundled" : "system: " + System.getProperty("java.home")));
+        if(!javaOk) {
+            javaRuntime.setTextFill(javafx.scene.paint.Color.RED);
+            log.appendText(String.format("UpdateTool needs Java %d or newer, but this GUI runs on Java %d (%s). Use the standalone GUI download, which brings its own Java.%n", REQUIRED_JAVA, javaFeature, javaLauncher()));
+        }
+
+        BooleanBinding p = new SimpleBooleanProperty(!javaOk)
                 .or(plexFolder.textProperty().isEmpty())
-                .or(Bindings.createBooleanBinding(() -> {
-                    Path pt = Path.of(javabinary.getText());
-                    if(Files.exists(pt) && !Files.isDirectory(pt))
-                        return false;
-                    if(!running.get())
-                        runLater(() -> log.appendText("Set proper Java 11+ binary (java / java.exe).\n"));
-                    return true;
-                }, javabinary.textProperty()))
                 .or(Bindings.createBooleanBinding(() -> plexFolder.getText().trim().isEmpty(), plexFolder.textProperty()))
                 .or(Bindings.createBooleanBinding(() -> hours.getText().trim().isEmpty(), hours.textProperty()))
                 .or(Bindings.createBooleanBinding(() -> { try {Integer.parseInt(hours.getText());} catch(Exception e) { return true; } return false; }, hours.textProperty()))
@@ -190,17 +222,17 @@ public class App extends Application {
                     }
                     return error;
                 }, plexFolder.textProperty()));
-        
+
         start.disableProperty().bind(p.or(running));
         stop.disableProperty().bind(running.not());
-        
+
         running.addListener((o, oo, n) -> {
             runLater(() -> {
                 stage.setTitle(n ? HEADER + " - RUNNING" : HEADER);
                 status.setText(n ? "UpdateTool is running!" : "UpdateTool not running.");
             });
         });
-        
+
         SERVICE.submit(() -> {
             runLater(() -> { if(!INSTANCE.getAutostartOnOpen().get()) { stage.toFront(); }});
             checkVersion();
@@ -217,16 +249,63 @@ public class App extends Application {
                     }
                 }
             });
-            return true; 
+            return true;
         });
     }
-    
-    private static void download(String url, Path target) throws MalformedURLException, IOException {
+
+    private static void download(String url, Path target) throws IOException {
         Logger.info("Download: {}", url);
-        URLConnection connection = new URL(url).openConnection();
-        Files.copy(connection.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+        URLConnection connection = URI.create(url).toURL().openConnection();
+        try(var in = connection.getInputStream()) {
+            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
-    
+
+    /**
+     * Downloads the UpdateTool jar of a release and checks it against the release's SHA256SUMS.
+     * Releases before SHA256SUMS existed are taken as they are.
+     */
+    private void downloadTool(String version) throws IOException {
+        Path tmp = APPLICATION_CONFIG.resolve("tool.jar.download");
+        download(String.format(JAR, version, version), tmp);
+        String expected = null;
+        try {
+            Path sums = APPLICATION_CONFIG.resolve("SHA256SUMS.download");
+            download(String.format(CHECKSUMS, version), sums);
+            String name = String.format("UpdateTool-%s.jar", version);
+            for(String line : Files.readAllLines(sums, StandardCharsets.UTF_8)) {
+                String[] parts = line.trim().split("\\s+\\*?", 2);
+                if(parts.length == 2 && parts[1].equals(name))
+                    expected = parts[0].toLowerCase();
+            }
+            Files.deleteIfExists(sums);
+        } catch(FileNotFoundException e) {
+            runLater(() -> log.appendText("Release " + version + " has no SHA256SUMS, skipping the checksum check.\n"));
+        }
+        if(expected != null) {
+            String actual = sha256(tmp);
+            if(!expected.equals(actual)) {
+                Files.deleteIfExists(tmp);
+                throw new IOException(String.format("Checksum mismatch for UpdateTool %s: expected %s, got %s", version, expected, actual));
+            }
+            runLater(() -> log.appendText("Checksum verified.\n"));
+        }
+        Files.move(tmp, APPLICATION_CONFIG.resolve("tool.jar"), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try(var in = Files.newInputStream(file)) {
+            var digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[64 * 1024];
+            int n;
+            while((n = in.read(buffer)) > 0)
+                digest.update(buffer, 0, n);
+            return HexFormat.of().formatHex(digest.digest());
+        } catch(NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private void checkVersion() throws Exception {
         String version;
         runLater(() -> status.setText("Version check..."));
@@ -239,7 +318,7 @@ public class App extends Application {
             if(!version.equals(v) || !Files.exists(APPLICATION_CONFIG.resolve("tool.jar"))) {
                 runLater(() -> log.appendText("Version not up to date. Downloading: " + v + "\n"));
                 runLater(() -> status.setText("Tool download..."));
-                download(String.format(JAR, v, v), APPLICATION_CONFIG.resolve("tool.jar"));
+                downloadTool(v);
                 Files.writeString(APPLICATION_CONFIG.resolve("V"), v, StandardCharsets.UTF_8);
                 runLater(() -> log.appendText("Download completed.\n"));
                 runLater(() -> this.version.setText(v));
@@ -252,26 +331,26 @@ public class App extends Application {
             download(VERSION, APPLICATION_CONFIG.resolve("V"));
             version = Files.readString(APPLICATION_CONFIG.resolve("V")).trim();
             runLater(() -> status.setText("Tool download..."));
-            download(String.format(JAR, version, version), APPLICATION_CONFIG.resolve("tool.jar"));
+            downloadTool(version);
             runLater(() -> log.appendText("Downloaded version: " + version + "\n"));
             runLater(() -> this.version.setText(version));
         }
     }
-    
+
     @FXML
     void openBrowserForCorruptionUrl() throws Exception {
-        Desktop.getDesktop().browse(new URL("https://github.com/mynttt/UpdateTool/wiki/FAQ:-Database-Corruption-Issues").toURI());
+        Desktop.getDesktop().browse(URI.create("https://github.com/" + REPOSITORY + "/wiki/FAQ:-Database-Corruption-Issues"));
     }
-    
+
     @FXML
     void openData() throws IOException {
         Desktop.getDesktop().open(APPLICATION_CONFIG.toFile());
     }
-    
+
     @FXML
     void start() throws IOException {
         HashMap<String, String> env = new HashMap<>();
-        
+
         env.put("PLEX_DATA_DIR", plexFolder.getText().trim());
         if(useTmdb.isSelected())
             env.put("TMDB_API_KEY", tmdbKey.getText());
@@ -288,18 +367,22 @@ public class App extends Application {
         if(plexsqlcheckbox.isSelected() && !plexsqlpath.getText().trim().isBlank()) {
             env.put("USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS", plexsqlpath.getText().trim());
         }
-        
-        Set<String> c = new HashSet<>(Arrays.asList(capabilities.getText().split(",")));
+
+        Set<String> c = new HashSet<>();
+        for(String capability : capabilities.getText().split("[,;]")) {
+            if(!capability.isBlank())
+                c.add(capability.trim());
+        }
         if(ignoreTv.isSelected())
             c.add("NO_TV");
         if(ignoreMovies.isSelected())
             c.add("NO_MOVIE");
         if(!c.isEmpty())
             env.put("CAPABILITIES", String.join(";", c));
-        
+
         ProcessBuilder pb = new ProcessBuilder(Arrays.asList(
-                javabinary.getText().trim(), 
-                "-jar", 
+                javaLauncher().toString(),
+                "-jar",
                 APPLICATION_CONFIG.resolve("tool.jar").toAbsolutePath().toString(),
                 "imdb-docker",
                 String.format("{schedule=%s}", hours.getText().trim())))
@@ -307,7 +390,7 @@ public class App extends Application {
             .redirectErrorStream(true);
         pb.environment().putAll(env);
         process = pb.start();
-        
+
         WATCH.submit(() -> {
             runLater(() -> log.clear());
             runLater(() -> log.setText("Started UpdateTool:\n\n"));
@@ -323,10 +406,10 @@ public class App extends Application {
             runLater(() -> log.appendText("\nUpdateTool stopped."));
             runLater(() -> running.set(false));
         });
-        
+
         running.set(true);
     }
-    
+
     @FXML
     void stopTool() {
         SERVICE.submit(() -> {
@@ -340,7 +423,7 @@ public class App extends Application {
             runLater(() -> running.set(false));
         });
     }
-    
+
     void runLater(Runnable r) {
         Platform.runLater(r::run);
     }

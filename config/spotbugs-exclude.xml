@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs findings that are not bugs in this code base. Keep this list short: prefer
+     @SuppressFBWarnings at the code in question. -->
+<FindBugsFilter>
+  <!-- Caches, configurations and connections are shared on purpose: the API clients and the
+       pipeline are handed the caches they fill. Defensive copies would break that. -->
+  <Match><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/></Match>
+  <!-- Finalizer attacks need untrusted subclasses; none of these classes is extended, and the
+       constructors fail fast on bad configuration (API key test, missing database) by design. -->
+  <Match><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
+  <!-- KeyValueStore is internal; nobody else synchronizes on its instances. -->
+  <Match><Class name="updatetool.common.KeyValueStore"/><Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/></Match>
+</FindBugsFilter>

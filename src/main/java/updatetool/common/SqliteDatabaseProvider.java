@@ -17,13 +17,13 @@ public class SqliteDatabaseProvider implements AutoCloseable  {
     @SuppressFBWarnings("DM_EXIT")
     public SqliteDatabaseProvider(String location) {
         Path p = Paths.get(location);
-        
+
         if(!Files.exists(p)) {
             Logger.error("Unable to locate database file @ {}", p);
             Logger.error("Exiting tool... Please check your configured database path...");
             System.exit(-1);
         }
-            
+
         try {
             connection = DriverManager.getConnection("jdbc:sqlite:"+location);
             ((SQLiteConnection) connection).setBusyTimeout(BUSY_TIMEOUT_MS);

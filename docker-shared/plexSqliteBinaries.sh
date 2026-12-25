@@ -1,53 +1,39 @@
 #!/bin/bash
+# Extracts Plex's SQLite binary (and the libraries it needs) from the Plex Media Server .deb.
+# Usage: plexSqliteBinaries.sh <plex version, see FLAVOUR>
+set -euo pipefail
 
-FLAVOR="1.41.1.9057-af5eaea7a"
+FLAVOR=$1
 D_OS_ARCH=$(dpkg --print-architecture)
 echo "ARCH :: $D_OS_ARCH"
 
-
-
 case $D_OS_ARCH in
-  "amd64")
-  dl_url="https://downloads.plex.tv/plex-media-server-new/${FLAVOR}/debian/plexmediaserver_${FLAVOR}_amd64.deb"
-  ;;
-  "i386")
-  dl_url="https://downloads.plex.tv/plex-media-server-new/${FLAVOR}/debian/plexmediaserver_${FLAVOR}_i386.deb"
-  ;;
-  "armhf")
-  dl_url="https://downloads.plex.tv/plex-media-server-new/${FLAVOR}/debian/plexmediaserver_${FLAVOR}_armhf.deb"
-  ;;
-  "arm64")
-  dl_url="https://downloads.plex.tv/plex-media-server-new/${FLAVOR}/debian/plexmediaserver_${FLAVOR}_arm64.deb"
+  amd64|i386|armhf|arm64)
+  dl_url="https://downloads.plex.tv/plex-media-server-new/${FLAVOR}/debian/plexmediaserver_${FLAVOR}_${D_OS_ARCH}.deb"
   ;;
   *)
   echo "INVALID_ARCHITECTURE_FOR_PLEX_SQLITE_DL: ${D_OS_ARCH}"
-  exit -1
+  exit 1
   ;;
 esac
 
-# Extract
 wget -nv -O plex_tmp "$dl_url"
-ar vx plex_tmp
+ar x plex_tmp
 tar -xf data.tar.xz
-rm plex_tmp debian-binary _gpgplex control.tar.gz data.tar.xz
+rm -f plex_tmp debian-binary _gpgplex control.tar.* data.tar.xz
 mv "usr/lib/plexmediaserver" "plexsqlitedriver"
 rm -rf etc usr
 cd plexsqlitedriver
-rm  CrashUploader 'Plex Media Fingerprinter' 'Plex Relay' 'Plex Transcoder' 'Plex Commercial Skipper' 'Plex Media Scanner' 'Plex Tuner Service' 'Plex DLNA Server' 'Plex Script Host'
-rm -rf Resources etc
-rm -rf "lib/dri"
+# "Plex SQLite" starts "Plex Media Server" as its child process, so that binary stays.
+rm -f CrashUploader 'Plex Media Fingerprinter' 'Plex Relay' 'Plex Transcoder' 'Plex Commercial Skipper' 'Plex Media Scanner' 'Plex Tuner Service' 'Plex DLNA Server' 'Plex Script Host'
+rm -rf Resources etc lib/dri
 
-# Testing functionality
-OUTPUT=$(echo "select sqlite_version();" | "./Plex SQLite")
-
+OUTPUT=$(echo "select sqlite_version();" | "./Plex SQLite" || true)
 if [[ "$OUTPUT" == "3"* ]]; then
-    echo "PLEX_SQLITE_DEPLOYED @ ${PWD}"
+    echo "PLEX_SQLITE_DEPLOYED @ ${PWD} (SQLite ${OUTPUT})"
+elif [[ "$D_OS_ARCH" == "arm64" || "$D_OS_ARCH" == "armhf" ]]; then
+    echo "PLEX_SQLITE_DEPLOYMENT_ERROR, bypassed on ${D_OS_ARCH}: ${OUTPUT}"
 else
-    echo "PLEX_SQLITE_DEPLOYMENT_ERROR"
-    echo "$OUTPUT"
-    if [[ "$D_OS_ARCH" == "arm64" || "$D_OS_ARCH" == "armhf" ]]; then
-        echo "BYPASS_DEPLOYMENT_ERROR"
-    else
-        exit -1
-    fi
+    echo "PLEX_SQLITE_DEPLOYMENT_ERROR: ${OUTPUT}"
+    exit 1
 fi
