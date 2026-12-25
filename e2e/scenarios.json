@@ -95,5 +95,34 @@
     "keys": [],
     "expect": ["new-tv-agent"],
     "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
+  },
+  "ratings-list": {
+    "fixture": "mixed",
+    "patches": ["mixed-modern", "ratings-list"],
+    "runs": 2,
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": [],
+    "expect": ["imdb-tag", "new-tv-agent"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
+  },
+  "ratings-list-imdb-only": {
+    "fixture": "mixed",
+    "patches": ["mixed-modern", "ratings-list"],
+    "runs": 2,
+    "ratings_list": "imdb_only",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "CAPABILITIES": "IMDB_RATINGS_ONLY"},
+    "keys": [],
+    "expect": ["imdb-tag", "new-tv-agent"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
+  },
+  "ratings-list-jdbc": {
+    "fixture": "mixed",
+    "patches": ["mixed-modern", "ratings-list"],
+    "runs": 2,
+    "ratings_list": "imdb_only",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "CAPABILITIES": "IMDB_RATINGS_ONLY", "USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS": "false", "HACK_TO_BYPASS_THIS_ON_ARM_BUILDS": "yes"},
+    "keys": [],
+    "expect": ["imdb-tag", "new-tv-agent"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
   }
 }
