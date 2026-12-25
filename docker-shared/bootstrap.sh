@@ -1,12 +1,12 @@
 #!/bin/bash
 
-VERSION_URL=https://raw.githubusercontent.com/mynttt/UpdateTool/master/VERSION
+VERSION_URL=https://raw.githubusercontent.com/marcherschel/UpdateTool/master/VERSION
 
 if [ ! -f VERSION ]; then
     echo "@@ CRITICAL !!! - NO VERSION FILE FOUND WITHIN IMAGE !!! @@"
     exit 1
 else
-    wget -O VERSION2 $VERSION_URL 2>&1 | grep "^wget:"
+    wget -T 10 -t 1 -O VERSION2 $VERSION_URL 2>&1 | grep "^wget:"
     V_CUR=$(cat VERSION)
     V_REP=$(cat VERSION2)
     if [[ ! "$V_CUR" = "$V_REP" ]]; then

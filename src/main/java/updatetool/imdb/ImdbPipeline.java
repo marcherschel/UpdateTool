@@ -54,7 +54,7 @@ public class ImdbPipeline extends Pipeline<ImdbJob> {
     private static final int ABORT_DB_LOCK_WAITING_AFTER_N_RETRIES = 500;
 
     private static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor();
-    
+
     private final Collection<KeyValueStore> caches;
     private final ImdbScraper scraper;
     private final ImdbLibraryMetadata metadata;
@@ -69,7 +69,7 @@ public class ImdbPipeline extends Pipeline<ImdbJob> {
         public final String tmdbApiKey, tvdbApiKey, dbLocation, executeUpdatesOverPlexSqliteVersion;
         public final Path metadataRoot;
         public final boolean isTvdbV4;
-        
+
         public ImdbPipelineConfiguration(String tmdbApiKey, String tvdbApiKey, Path metadataRoot, String dbLocation, String executeUpdatesOverPlexSqliteVersion, EnumSet<Capabilities> capabilities) {
             this.tmdbApiKey = tmdbApiKey;
             this.tvdbApiKey = tvdbApiKey;
@@ -83,42 +83,42 @@ public class ImdbPipeline extends Pipeline<ImdbJob> {
         public boolean resolveTmdb() {
             return capabilities.contains(Capabilities.TMDB);
         }
-        
+
         public boolean resolveTvdb() {
             return capabilities.contains(Capabilities.TVDB);
         }
-        
+
         public boolean executeUpdatesOverPlexSqliteBinary() {
             return executeUpdatesOverPlexSqliteVersion != null && !executeUpdatesOverPlexSqliteVersion.isBlank();
         }
     }
-    
+
     public ImdbPipeline(ImdbLibraryMetadata metadata, ExecutorService service, Map<String, KeyValueStore> caches, ImdbPipelineConfiguration configuration ,ImdbScraper scraper) throws ApiCallFailedException {
         this.service = service;
         this.metadata = metadata;
         this.configuration = configuration;
         this.scraper = scraper;
         this.caches = caches.values();
-        
+
         var tmdbResolver = configuration.resolveTmdb() ? new TmdbToImdbResolvement(new TmdbApiV3(configuration.tmdbApiKey, caches.get("tmdb-series"), caches.get("tmdb"), caches.get("tmdb-series-blacklist"), caches.get("tmdb-blacklist"))) : resolveDefault;
-        var tvdbResolver = configuration.resolveTvdb() ? new TvdbToImdbResolvement(configuration.isTvdbV4 
+        var tvdbResolver = configuration.resolveTvdb() ? new TvdbToImdbResolvement(configuration.isTvdbV4
                 ? new TvdbApiV4(configuration.tvdbApiKey, caches.get("tvdb"), caches.get("tvdb-blacklist"), caches.get("tvdb-movie"), caches.get("tvdb-movie-blacklist"), caches.get("tvdb-legacy-mapping"))
-                : new TvdbApiV3(configuration.tvdbApiKey, caches.get("tvdb"), caches.get("tvdb-blacklist"), caches.get("tvdb-movie"), caches.get("tvdb-movie-blacklist"))) 
+                : new TvdbApiV3(configuration.tvdbApiKey, caches.get("tvdb"), caches.get("tvdb-blacklist"), caches.get("tvdb-movie"), caches.get("tvdb-movie-blacklist")))
                 : resolveDefault;
-        
+
         TmdbToImdbResolvement r1 = tmdbResolver == resolveDefault ? null : (TmdbToImdbResolvement) tmdbResolver;
         TvdbToImdbResolvement r2 = tvdbResolver == resolveDefault ? null : (TvdbToImdbResolvement) tvdbResolver;
         var newAgentResolver = new NewPlexAgentToImdbResolvement(caches.get("new-agent-mapping"), r1, r2, metadata);
-        
+
         resolveMovies.put("IMDB", new ImdbResolvement());
         resolveMovies.put("TMDB", tmdbResolver);
         resolveMovies.put("NPMA", newAgentResolver);
-        
+
         resolveSeries.put("TVDB", tvdbResolver);
         resolveSeries.put("TMDB", tmdbResolver);
         resolveSeries.put("IMDB", new ImdbResolvement());
         resolveSeries.put("NPSA", newAgentResolver);
-        
+
         resolvers.put(LibraryType.MOVIE, resolveMovies);
         resolvers.put(LibraryType.SERIES, resolveSeries);
     }
@@ -132,16 +132,16 @@ public class ImdbPipeline extends Pipeline<ImdbJob> {
         List<CompletableFuture<Void>> resolverTasks = new ArrayList<>();
         ConcurrentLinkedDeque<ImdbMetadataResult> resolved = new ConcurrentLinkedDeque<>();
         var items = metadata.request(job.uuid);
-        
+
         Logger.info("Starting watchdog to print progress to std::out with a delay and interval of 1 minute...");
         int max = items.size();
         AtomicInteger current = new AtomicInteger();
-        
+
         var handle = SCHEDULER.scheduleWithFixedDelay(() -> {
             Logger.info("Current metadata resolvement status: [{}/{}] ({} %) - Next update in 1 minute.", current.get(), max, String.format("%.2f", ((current.get()*1.0/max)*100)));
         }, 1, 1, TimeUnit.MINUTES);
-        
-        
+
+
         for(var item : items) {
             var matcher = RESOLVEMENT.matcher(item.guid);
             if(matcher.find()) {
@@ -156,16 +156,16 @@ public class ImdbPipeline extends Pipeline<ImdbJob> {
                 resolveDefault.resolve(item);
             }
         }
-        
+
         resolverTasks.stream().forEach(CompletableFuture::join);
         Logger.info("Progress printing watchdog has been stopped. Cancelation status: {}", handle.cancel(true));
-        
+
         Logger.info("Save point: Persisting caches to keep queried look-up data in case of crashes or hang-ups.");
         caches.forEach(KeyValueStore::dump);
-        
+
         int resolvedSize = resolved.size();
         int itemsSize = items.size();
-        
+
         Logger.info("Filtered " + (itemsSize-resolvedSize) + " invalid item(s) (Library=" + job.library + ").");
         job.stage = PipelineStage.ANALYSED_DB;
         job.items = new ArrayList<>(resolved);
@@ -180,11 +180,11 @@ public class ImdbPipeline extends Pipeline<ImdbJob> {
     @Override
     public void transformMetadata(ImdbJob job) throws Exception {
         var map = ImdbRatingDatasetFactory.loadFromDataset(job.items, scraper);
-        
+
         // Threading not possible because of IMDB rate limit
         map.values().forEach(ExportedRating::ensureAvailability);
         var noUpdate = map.entrySet().stream().filter(Predicate.not(ImdbTransformer::needsUpdate)).collect(Collectors.toSet());
-        
+
         if(!noUpdate.isEmpty()) {
             Logger.info(noUpdate.size() + " item(s) need no update. (Library=" + job.library + ")");
             for(var item : noUpdate) {
@@ -195,10 +195,10 @@ public class ImdbPipeline extends Pipeline<ImdbJob> {
         Logger.info("Transforming " + map.size() + " item(s) (Library=" + job.library +")");
         map.entrySet().stream().forEach(ImdbTransformer::updateMetadata);
         Logger.info("Transformed entries for " + map.size() + " items(s) (Library=" + job.library + ").");
-        
+
         Logger.info("Save point: Persisting caches to keep queried look-up data in case of crashes or hang-ups.");
         caches.forEach(KeyValueStore::dump);
-        
+
         job.stage = PipelineStage.TRANSFORMED_META;
     }
 

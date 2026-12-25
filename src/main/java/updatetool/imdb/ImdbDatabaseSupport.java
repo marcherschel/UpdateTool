@@ -38,7 +38,7 @@ public class ImdbDatabaseSupport {
     private final KeyValueStore newAgentMapping;
     private final ImdbPipelineConfiguration config;
     private final boolean isNewExtraData;
-    
+
     public static class RequestedImdbMetadata {
         public List<ImdbMetadataResult> results;
         public Map<Integer, ImdbMetadataResult> mapping;
@@ -61,9 +61,9 @@ public class ImdbDatabaseSupport {
           public boolean resolved;
           public LibraryType type;
           public NewAgentSeriesType seriesType;
-          
+
           public ImdbMetadataResult() {};
-          
+
           private ImdbMetadataResult(ResultSet rs, LibraryType type, Map<Integer, ImdbMetadataResult> tvHierarchicalContext) throws SQLException {
               this.type = type;
               id = rs.getInt(1);
@@ -75,8 +75,8 @@ public class ImdbDatabaseSupport {
               rating = (Double) rs.getObject(7);
               audienceRating = (Double) rs.getObject(8);
               index = (Integer) rs.getObject(9);
-              seriesType = guid.startsWith("plex://episode") ? NewAgentSeriesType.EPISODE 
-                         : guid.startsWith("plex://season") ? NewAgentSeriesType.SEASON 
+              seriesType = guid.startsWith("plex://episode") ? NewAgentSeriesType.EPISODE
+                         : guid.startsWith("plex://season") ? NewAgentSeriesType.SEASON
                          : guid.startsWith("plex://show") ? NewAgentSeriesType.SERIES : null;
               parentId = rs.getInt(10);
 
@@ -110,22 +110,22 @@ public class ImdbDatabaseSupport {
                     + ", resolved=" + resolved + ", type=" + type + ", seriesType=" + seriesType + "]";
         }
       }
-    
+
     @SuppressFBWarnings("ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD")
     public ImdbDatabaseSupport(SqliteDatabaseProvider provider, KeyValueStore newAgentMapping, ImdbPipelineConfiguration config) {
         this.provider = provider;
         this.newAgentMapping = newAgentMapping;
         this.config = config;
-        
+
         if(config.executeUpdatesOverPlexSqliteBinary()) {
             testPlexSqliteBinaryVersion();
         }
-        
+
         isNewExtraData = checkExtraDataFormat();
         Logger.info("NewExtraDataFormat has been identified as: {}", isNewExtraData);
         Globals.IS_NEW_EXTRA_DATA = isNewExtraData;
     }
-    
+
     private boolean checkExtraDataFormat() {
         String QUERY = "SELECT COUNT(version) FROM schema_migrations WHERE version = 202309200901;";
         try(var handle = provider.queryFor(QUERY)) {
@@ -134,7 +134,7 @@ public class ImdbDatabaseSupport {
             throw Utility.rethrow(e);
         }
     }
-    
+
     @SuppressFBWarnings("DM_EXIT")
     private void testPlexSqliteBinaryVersion() {
         Path p = Paths.get(config.executeUpdatesOverPlexSqliteVersion);
@@ -144,15 +144,15 @@ public class ImdbDatabaseSupport {
             Logger.error("Application is shutting down NOW due to invalid configuration...");
             System.exit(-1);
         }
-        
+
         try {
             var proc = new ProcessBuilder(config.executeUpdatesOverPlexSqliteVersion.trim()).redirectErrorStream(true).start();
             OutputStreamWriter br = new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8);
             br.write("select sqlite_version(); PRAGMA compile_options;");
             br.close();
 
-            StringBuilder sb = new StringBuilder();
-            Main.EXECUTOR.submit(() -> {
+            StringBuffer sb = new StringBuffer();
+            var reader = Main.EXECUTOR.submit(() -> {
                 String line;
                 InputStreamReader isr = new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8);
                 try(BufferedReader rdr = new BufferedReader(isr)) {
@@ -163,9 +163,13 @@ public class ImdbDatabaseSupport {
                     e.printStackTrace();
                 }
             });
-            
+
 
             var result = proc.waitFor(10, TimeUnit.SECONDS);
+            if(result) {
+                // The output is read on another thread: wait until it has all of it before checking it.
+                reader.get(10, TimeUnit.SECONDS);
+            }
             if(!result) {
                 Logger.error("Checking Plex SQLite version took more than 10s... Likely invalid binary supplied @ {}. Exiting tool...", config.executeUpdatesOverPlexSqliteVersion);
                 Logger.error("====== Dumping STD::OUT ======");
@@ -197,14 +201,14 @@ public class ImdbDatabaseSupport {
     public RequestedImdbMetadata requestTvSeriesRoot(long libraryId) {
         return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count = 0 AND parent_id IS NULL AND library_section_id = " + libraryId, LibraryType.SERIES);
     }
-    
+
     public RequestedImdbMetadata requestTvSeasonRoot(long libraryId) {
         return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count = 0 AND parent_id NOT NULL AND library_section_id = " + libraryId, LibraryType.SERIES);
     }
 
     private RequestedImdbMetadata requestMetadata(String query, LibraryType type) {
         boolean persistMapping = false;
-        
+
         try(var handle = provider.queryFor(query)){
             List<ImdbMetadataResult> list = new ArrayList<>();
             Map<Integer, ImdbMetadataResult> mapping = new HashMap<>();
@@ -215,9 +219,9 @@ public class ImdbDatabaseSupport {
                 }
                 list.add(m);
             }
-            
+
             if(persistMapping) { newAgentMapping.dump(); }
-            
+
             return new RequestedImdbMetadata(list, mapping);
         } catch (SQLException e) {
             throw Utility.rethrow(e);
@@ -227,25 +231,25 @@ public class ImdbDatabaseSupport {
     private boolean updateNewAgentMetadataMapping(ImdbMetadataResult m) throws SQLException {
         if(newAgentMapping == null)
             return false;
-        
+
         if(!Globals.isNewAgent(m))
             return false;
-        
+
         // Always re-read the external ids: Plex corrects them over time (e.g. a fixed IMDB id), and a
         // cached entry that already contains an IMDB id would otherwise never be refreshed.
         String v = newAgentMapping.lookup(m.guid);
-        
+
         StringBuilder sb = new StringBuilder();
         try(var handle = provider.queryFor("SELECT t.tag FROM taggings tg LEFT JOIN tags t ON tg.tag_id = t.id AND t.tag_type = 314 WHERE tg.metadata_item_id = " + m.id + " AND t.tag NOT NULL ORDER BY t.tag ASC")) {
             while(handle.result().next()) {
                 sb.append(handle.result().getString(1)).append("|");
             }
         }
-        
+
         if(sb.length() > 0) { sb.deleteCharAt(sb.length()-1); }
         String result = sb.toString();
         boolean returnV = false;
-        
+
         // Never replace an entry that has an IMDB id with one that has none. Several items can share a guid, and
         // a duplicate whose tags lack an IMDB id must not wipe it; this also keeps ids Plex has since dropped (as before).
         boolean wouldLoseImdb = v != null && v.contains("imdb://") && !result.contains("imdb://");
@@ -258,17 +262,17 @@ public class ImdbDatabaseSupport {
                 Logger.info("Updated cached external ids {} -> {} for new movie/TV show agent guid {} ({}).", v, result, m.guid, m.title);
             }
         }
-        
+
         return returnV;
     }
 
     public void requestBatchUpdateOf(List<ImdbMetadataResult> items) throws SQLiteException {
         if(items.size() == 0)
             return;
-        
+
         List<ImdbMetadataResult> newAgent = new ArrayList<>(),
                                  oldAgent = new ArrayList<>();
-        
+
         items.forEach(i -> {
             if(Globals.isNewAgent(i)) {
                 newAgent.add(i);
@@ -276,46 +280,46 @@ public class ImdbDatabaseSupport {
                 oldAgent.add(i);
             }
         });
-        
+
         if(!newAgent.isEmpty()) {
             Logger.info("Running batch update for {} items with new plex agent.", newAgent.size());
             internalBatchUpdate(newAgent, true);
         }
-        
+
         if(!oldAgent.isEmpty()) {
             Logger.info("Running batch update for {} item(s) with old plex agent.", oldAgent.size());
             internalBatchUpdate(oldAgent, false);
         }
     }
-    
+
     private String sanitize(String s) {
         return s.replace("'", "\"");
     }
-    
+
     @SuppressFBWarnings("DM_EXIT")
     private void internalBatchUpdateOverPlexSqliteBinary(List<ImdbMetadataResult> items, boolean isNewAgent, String plexSqliteBinaryPath) {
-        
+
         Iterator<String> supplier = new Iterator<String>() {
             boolean last = false, begin = false;
             int idx = 0;
-            
+
             @Override
             public String next() {
                 if(!begin) {
                     begin = true;
                     return "BEGIN TRANSACTION;";
                 }
-                
+
                 if(idx++ < items.size()) {
                     var item = items.get(idx-1);
                     Double d = isNewAgent ? item.audienceRating : item.rating;
-                    
+
                     //TODO: hotfix, investigate further only happened to one person over the entire tool lifetime
                     if(d == null) {
                         Logger.error("Null value encountered. Should not be possible. Skipping entry to not crash tool. Contact maintainer with this dump: " + Objects.toString(item));
                         return null;
                     }
-                    
+
                     return isNewAgent ? String.format(
                             "UPDATE metadata_items SET audience_rating = %s, extra_data = '%s', rating = NULL WHERE id = %s;%n", d, sanitize(item.extraData), item.id) : String.format(
                             "UPDATE metadata_items SET rating = %s, extra_data = '%s' WHERE id = %s;%n", d, sanitize(item.extraData), item.id);
@@ -323,22 +327,22 @@ public class ImdbDatabaseSupport {
                 last = true;
                 return "COMMIT;\n.exit";
             }
-            
+
             @Override
             public boolean hasNext() {
                 return !last;
             }
         };
-        
+
         StringBuilder outputErrors = new StringBuilder();
-        
+
         try {
             var proc = new ProcessBuilder(config.executeUpdatesOverPlexSqliteVersion.trim(), config.dbLocation, "-batch").redirectErrorStream(true).start();
-            
+
             var future = Main.EXECUTOR.submit(() -> {
                 String line;
                 InputStreamReader isr = new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8);
-                
+
                 try(BufferedReader rdr = new BufferedReader(isr)) {
                     while ((line = rdr.readLine()) != null) {
                         Logger.info(line);
@@ -348,27 +352,27 @@ public class ImdbDatabaseSupport {
                     e.printStackTrace();
                 }
             });
-            
+
             OutputStreamWriter br = new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8);
-            
+
             Logger.info("Binary::EXECUTE_START");
-            
+
             while(supplier.hasNext()) {
                 var query = supplier.next();
                 if(query == null)
                     continue;
-                
+
                 if(ImdbDockerImplementation.checkCapability(Capabilities.PRINT_SQLITE_BINARY_EXECUTE_STATEMENTS))
                     Logger.info("Binary::EXECUTE => {}", query.trim());
-                
+
                 br.write(query);
             }
-            
+
             Logger.info("Binary::EXECUTE_END");
             br.close();
-            
+
             future.get();
-            
+
             var result = proc.waitFor(60, TimeUnit.SECONDS);
             if(!result) {
                 Logger.error("Executing updates for {} item(s) took longer than 60s... Something bad happened... @ {}. Exiting tool...", config.executeUpdatesOverPlexSqliteVersion);
@@ -392,22 +396,22 @@ public class ImdbDatabaseSupport {
             throw Utility.rethrow(e);
         }
     }
-    
-    @SuppressFBWarnings({"DM_EXIT", "REC_CATCH_EXCEPTION", "OBL_UNSATISFIED_OBLIGATION", "DE_MIGHT_IGNORE"})
+
+    @SuppressFBWarnings({"DM_EXIT", "REC_CATCH_EXCEPTION", "DE_MIGHT_IGNORE"})
     private void internalBatchUpdate(List<ImdbMetadataResult> items, boolean isNewAgent) {
-        
+
         if(config.executeUpdatesOverPlexSqliteBinary()) {
             internalBatchUpdateOverPlexSqliteBinary(items, isNewAgent, config.executeUpdatesOverPlexSqliteVersion);
             return;
         }
-        
+
         boolean success = true;
         boolean mitigationIcuNeeded, mitigationIcuTriggersDisabled = false;
         List<AutoCloseable> close = new ArrayList<>();
         Map<String, String> disabledTriggers = new LinkedHashMap<>();
-        
+
         try {
-            
+
             // Mitigation
             var mitigationIcu = provider.connection.createStatement();
             close.add(mitigationIcu);
@@ -417,14 +421,14 @@ public class ImdbDatabaseSupport {
                 storedSql.put(rs.getString(1), rs.getString(2));
             }
             rs.close();
-            
+
             mitigationIcuNeeded = storedSql.size() > 0;
             Logger.info("PlexDB ICU Mitigation enabled: {}", mitigationIcuNeeded);
-            
+
             if(mitigationIcuNeeded) {
                 Logger.info("=== DATABASE CORRUPTION MITIGATION ===");
                 Logger.info("Disabling the following metadata_items triggers temporarily:");
-                
+
                 for(var s : storedSql.entrySet()) {
                     Logger.info("{} => {}", s.getKey(), s.getValue());
                     var stmt = provider.connection.createStatement();
@@ -433,22 +437,22 @@ public class ImdbDatabaseSupport {
                     disabledTriggers.put(s.getKey(), s.getValue());
                     Logger.info("Disabled Trigger: {}", s.getKey());
                 }
-                
+
                 mitigationIcuTriggersDisabled = true;
                 Logger.info("=== ALL metadata_items TRIGGERS DISABLED :: PROCEED UPDATE ===");
             }
-            
-            try(var s = provider.connection.prepareStatement(isNewAgent ? "UPDATE metadata_items SET audience_rating = ?, extra_data = ?, rating = NULL WHERE id = ?" 
+
+            try(var s = provider.connection.prepareStatement(isNewAgent ? "UPDATE metadata_items SET audience_rating = ?, extra_data = ?, rating = NULL WHERE id = ?"
                     : "UPDATE metadata_items SET rating = ?, extra_data = ? WHERE id = ?")) {
                 for(var item : items) {
                     Double d = isNewAgent ? item.audienceRating : item.rating;
-                    
+
                     //TODO: hotfix, investigate further only happened to one person over the entire tool lifetime
                     if(d == null) {
                         Logger.error("Null value encountered. Should not be possible. Skipping entry to not crash tool. Contact maintainer with this dump: " + Objects.toString(item));
                         continue;
                     }
-                    
+
                     s.setDouble(1, d);
                     s.setString(2, item.extraData);
                     s.setInt(3, item.id);
@@ -485,7 +489,7 @@ public class ImdbDatabaseSupport {
                 } catch (Exception e) {}
             }
             close.clear();
-            
+
             if(mitigationIcuTriggersDisabled) {
                 Map<String, String> uncompleted = new LinkedHashMap<>(disabledTriggers);
                 try {
@@ -499,13 +503,13 @@ public class ImdbDatabaseSupport {
                     }
                     Logger.info("=== DATABASE CORRUPTION MITIGATION COMPLETED :: TRIGGERS RESTORED ===");
                 } catch (SQLException ex) {
-                    
+
                     if(uncompleted.isEmpty()) {
                         Logger.error(ex);
                         Logger.error("Unknown error encountered. Please contact the author of this tool.");
                         System.exit(-1);
                     }
-                    
+
                     Logger.error(ex);
                     Logger.error("======================================");
                     Logger.error("WARNING!!! COULD NOT RESTORE DISABLED TRIGGERS IN ICU MITIGATION!!!");

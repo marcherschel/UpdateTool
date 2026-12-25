@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Checks the outcome of one e2e scenario (called by e2e/run.sh).
+
+Usage: assert.py <e2e dir> <scenario> <out dir> <tmdb key> <tvdb v3 key> <tvdb pin>
+
+- Every item on an expected path got its IMDb rating (exactly the one in the real IMDb dataset
+  UpdateTool downloaded) and the IMDb badge in extra_data. Every other item is exactly as before.
+  An item missing from the dataset may be rated by screen scraping imdb.com, or stay as it was.
+- On a second run on the same /config, nothing changes and no item is looked up again.
+- The fake credentials appear nowhere: not in container output, not in UpdateTool's log files.
+- Hosts the scenario has no credentials for were never called.
+"""
+import glob
+import json
+import os
+import sqlite3
+import sys
+
+e2e, name, out, *secrets = sys.argv[1:]
+scenario = json.load(open(os.path.join(e2e, "scenarios.json")))[name]
+items = json.load(open(os.path.join(e2e, "fixtures", scenario["fixture"] + ".json")))["items"]
+runs = scenario.get("runs", 1)
+expected_paths = set(scenario["expect"])
+failures = []
+
+
+def fail(msg):
+    failures.append(msg)
+
+
+def rows(db):
+    con = sqlite3.connect(f"file:{db}?immutable=1", uri=True)
+    con.row_factory = sqlite3.Row
+    result = {r["id"]: dict(r) for r in con.execute("SELECT id, rating, audience_rating, extra_data FROM metadata_items")}
+    con.close()
+    return result
+
+
+def has_imdb_badge(extra, field):
+    key = "at:audienceRatingImage" if field == "audience_rating" else "at:ratingImage"
+    extra = extra or ""
+    if extra.startswith("{"):
+        return f'"{key}":"imdb://image.rating"' in extra
+    return key.replace(":", "%3A") + "=imdb%3A%2F%2Fimage%2Erating" in extra
+
+
+dataset = {}
+try:
+    with open(os.path.join(out, "config", "rating_set.tsv"), encoding="utf-8") as f:
+        for line in f:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 2 and parts[0].startswith("tt"):
+                dataset[parts[0]] = float(parts[1])
+except FileNotFoundError:
+    if expected_paths:
+        fail("UpdateTool did not download the IMDb rating dataset (no rating_set.tsv in /config)")
+
+before = rows(os.path.join(out, "before.db"))
+after = rows(os.path.join(out, f"after-run{runs}.db"))
+updated = untouched = 0
+paths_seen = {i["path"] for i in items}
+for p in expected_paths - paths_seen:
+    fail(f"scenario expects path {p!r}, which fixture {scenario['fixture']} does not have")
+
+for item in items:
+    b, a = before[item["id"]], after.get(item["id"])
+    label = f"{item['path']} {item['kind']} #{item['id']}"
+    if a is None:
+        fail(f"{label}: deleted from the database")
+        continue
+    if item["path"] in expected_paths and item["kind"] != "season" and item.get("imdb"):
+        value = a[item["field"]]
+        expected = dataset.get(item["imdb"])
+        if expected is None:
+            if (a["rating"], a["audience_rating"], a["extra_data"]) == (b["rating"], b["audience_rating"], b["extra_data"]):
+                continue  # not in the dataset and not scraped: nothing to set
+            if value is None or not 0 < value <= 10:
+                fail(f"{label}: scraped {item['field']} is {value} ({item['imdb']})")
+        elif value is None or abs(value - expected) > 0.001:
+            fail(f"{label}: {item['field']} is {value}, IMDb has {expected} for {item['imdb']}")
+        updated += 1
+        if not has_imdb_badge(a["extra_data"], item["field"]):
+            fail(f"{label}: no IMDb rating badge in extra_data: {a['extra_data']!r:.160}")
+        if item["field"] == "audience_rating" and a["rating"] is not None:
+            fail(f"{label}: critic rating not cleared ({a['rating']})")
+        if a["extra_data"] and before[item["id"]]["extra_data"]:
+            if a["extra_data"].startswith("{") != b["extra_data"].startswith("{"):
+                fail(f"{label}: extra_data format changed")
+    elif item["path"] not in expected_paths:
+        untouched += 1
+        if (a["rating"], a["audience_rating"], a["extra_data"]) != (b["rating"], b["audience_rating"], b["extra_data"]):
+            fail(f"{label}: changed although its path is not processed in this scenario "
+                 f"(rating {b['rating']} -> {a['rating']}, audience_rating {b['audience_rating']} -> {a['audience_rating']})")
+
+if runs > 1:
+    first = rows(os.path.join(out, "after-run1.db"))
+    changed = [i for i in after if (first[i]["rating"], first[i]["audience_rating"], first[i]["extra_data"]) != (after[i]["rating"], after[i]["audience_rating"], after[i]["extra_data"])]
+    if changed:
+        fail(f"second run changed items {changed[:10]}")
+    if "Downloading IMDB rating set" in open(os.path.join(out, f"updatetool-run{runs}.log"), encoding="utf-8", errors="replace").read():
+        fail("second run downloaded the IMDb dataset again")
+    for r in map(json.loads, open(os.path.join(out, f"requests-run{runs}.jsonl"))):
+        if r["method"] == "GET" and not r["path"].startswith("/3/movie/550"):
+            fail(f"second run looked up {r['host']}{r['path']} again instead of using its cache")
+
+requests = [json.loads(l) for f in sorted(glob.glob(os.path.join(out, "requests-run*.jsonl"))) for l in open(f)]
+for r in requests:
+    if r.get("key_valid") is False or r.get("token_valid") is False:
+        fail(f"UpdateTool sent an invalid credential to {r['host']}{r['path']}")
+    if r["host"] in scenario.get("no_requests_to", []):
+        fail(f"called {r['host']}{r['path']} without credentials for it")
+
+# No secret in any output UpdateTool produced.
+logs = glob.glob(os.path.join(out, "updatetool-run*.log")) + glob.glob(os.path.join(out, "config", "**", "*.log"), recursive=True)
+for path in logs:
+    text = open(path, encoding="utf-8", errors="replace").read()
+    for secret in secrets:
+        if secret in text or secret.lower() in text.lower():
+            fail(f"a fake credential appears in {os.path.relpath(path, out)}")
+if not logs:
+    fail("no UpdateTool logs found")
+
+print(f"   {updated} item(s) updated as expected, {untouched} left untouched, {len(requests)} mock request(s)")
+for f in failures:
+    print(f"   FAIL {f}")
+sys.exit(1 if failures else 0)

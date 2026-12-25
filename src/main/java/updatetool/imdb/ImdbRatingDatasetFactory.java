@@ -22,16 +22,16 @@ import updatetool.imdb.ImdbDatabaseSupport.ImdbMetadataResult;
 public final class ImdbRatingDatasetFactory {
     public static final String SCRAPE_FAILED = "SCRAPE_FAILED";
     public static final String SCRAPE_DISABLED = "SCRAPE_DISABLED";
-    
+
     private static URL urlExceptionHack() {
-        
+
         try {
             return URI.create("https://datasets.imdbws.com/title.ratings.tsv.gz").toURL();
         } catch (Exception e) {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private static final URL DATASET_URL = urlExceptionHack();
     private static final String LAST_UPDATE = "ratingSetLastUpdate";
     private static final String RATING_SET_TEMP = "__tmp_rating.gz";
@@ -39,11 +39,11 @@ public final class ImdbRatingDatasetFactory {
     private static long UPDATE_DATA_INTERVAL = TimeUnit.DAYS.toMillis(1);
 
     private ImdbRatingDatasetFactory() {}
-    
+
     public static class ScreenScrapedRating implements ExportedRating {
         private String rating, imdbId, title;
         private ImdbScraper scraper;
-        
+
         public ScreenScrapedRating(String rating, String imdbId, String title, ImdbScraper scraper) {
             this.rating = rating;
             this.imdbId = imdbId;
@@ -78,7 +78,7 @@ public final class ImdbRatingDatasetFactory {
                 }
             }
         }
-        
+
     }
 
     public static void requestSet() throws ImdbDatasetAcquireException {
@@ -103,7 +103,7 @@ public final class ImdbRatingDatasetFactory {
             throw new ImdbDatasetAcquireException("Failed to acquire imdb dataset!", e);
         }
     }
-    
+
     private static long lastUpdated() {
         var p = Main.PWD.resolve(LAST_UPDATE);
         try {
@@ -112,7 +112,7 @@ public final class ImdbRatingDatasetFactory {
             return 0;
         }
     }
-    
+
     private static void fetchData() {
         try {
             downloadData();
@@ -126,14 +126,14 @@ public final class ImdbRatingDatasetFactory {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private static void downloadData() throws IOException {
         Logger.info("Downloading IMDB rating set from: {}", DATASET_URL.toString());
         var in = DATASET_URL.openStream();
         Files.copy(in, Main.PWD.resolve(RATING_SET_TEMP), StandardCopyOption.REPLACE_EXISTING);
         Logger.info("Download succeeded @ ./{}", RATING_SET_TEMP);
     }
-    
+
     private static void extractData() throws IOException {
         Logger.info("Extracting dataset...");
         var gzip = new GZIPInputStream(Files.newInputStream(Main.PWD.resolve(RATING_SET_TEMP)));
@@ -141,10 +141,10 @@ public final class ImdbRatingDatasetFactory {
         Files.deleteIfExists(Main.PWD.resolve(RATING_SET_TEMP));
         Logger.info("Extraction completed.");
     }
-    
+
     public static HashMap<ImdbMetadataResult, ExportedRating> loadFromDataset(List<ImdbMetadataResult> items, ImdbScraper scraper) {
         var data = new HashMap<ImdbMetadataResult, ExportedRating>();
-        
+
         // Several items can share an IMDB id (duplicates), and an item can carry several ids (e.g. two-part
         // episodes), so map every id to all of its items instead of one id to one item.
         var lookup = new HashMap<String, List<ImdbMetadataResult>>();
@@ -153,7 +153,7 @@ public final class ImdbRatingDatasetFactory {
                 lookup.computeIfAbsent(id, k -> new ArrayList<>()).add(i);
             }
         }
-        
+
         // Stage 1: Process ITEMS that are for sure in the dataset
         Logger.info("Reading data of IMDB Dataset via Buffer...");
         try(var reader = Files.newBufferedReader(Main.PWD.resolve(RATING_SET))) {
@@ -163,9 +163,9 @@ public final class ImdbRatingDatasetFactory {
                 var split = s.split("\\s+");
                 var imdbId = split[0];
                 var rating = split[1];
-                
+
                 var candidates = lookup.remove(imdbId);
-                
+
                 if(candidates != null) {
                     for(var candidate : candidates) {
                         // The resolved id wins; an item's other ids are only a fallback for when that one has no rating
@@ -178,7 +178,7 @@ public final class ImdbRatingDatasetFactory {
         } catch(IOException e) {
             throw Utility.rethrow(e);
         }
-        
+
         // Stage 2: Prepare leftovers to be screenscraped if enabled
         for(var i : items) {
             data.computeIfAbsent(i, k -> new ScreenScrapedRating(null, i.imdbId, i.title, scraper));

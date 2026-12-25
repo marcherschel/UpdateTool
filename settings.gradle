@@ -1,1 +1,3 @@
 rootProject.name = 'UpdateTool'
+
+include 'updatetool-gui'

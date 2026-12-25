@@ -17,11 +17,11 @@ public class KeyValueStore {
 
     private final HashMap<String, String> map = new HashMap<>();
     private final Path p;
-    
+
     private KeyValueStore(Path p) {
         this.p = p;
     }
-    
+
     @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     @SuppressWarnings("serial")
     public static KeyValueStore of(Path p) {
@@ -36,11 +36,11 @@ public class KeyValueStore {
     public void dump() {
         try {
             Files.writeString(p, new Gson().toJson(map), StandardCharsets.UTF_8);
-        } catch(Exception e) { 
+        } catch(Exception e) {
             throw Utility.rethrow(e);
         }
     }
-    
+
     public synchronized String lookup(String key) {
         return map.get(key);
     }
@@ -48,21 +48,21 @@ public class KeyValueStore {
     public synchronized boolean cache(String key, String value) {
         return map.put(key, value) == null;
     }
-    
+
     public synchronized boolean remove(String key) {
         return map.remove(key) != null;
     }
-    
+
     public synchronized KeyValueStore withChangedPath(Path p) {
         var kv = new KeyValueStore(p);
         kv.map.putAll(this.map);
         return kv;
     }
-    
+
     public synchronized void reset() {
         map.clear();
     }
-    
+
     public static void expiredCheck(int days, KeyValueStore store) {
         String expire = store.lookup("__EXPIRE");
         if(expire == null) {

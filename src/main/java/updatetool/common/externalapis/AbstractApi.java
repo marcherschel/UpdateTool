@@ -14,11 +14,11 @@ import updatetool.common.Utility;
 import updatetool.imdb.ImdbDatabaseSupport.ImdbMetadataResult;
 
 public abstract class AbstractApi {
-    
+
     public enum ApiVersion {
         TMDB_V3, TMDB_V4, TVDB_V3, TVDB_V4;
     }
-    
+
     private final HttpClient client;
 
     public AbstractApi() {
@@ -27,10 +27,10 @@ public abstract class AbstractApi {
                 .connectTimeout(Duration.ofMillis(2000))
                 .build();
     }
-    
+
     public abstract void resolveImdbIdForItem(ImdbMetadataResult result);
     public abstract ApiVersion version();
-    
+
     protected final HttpRequest get(String url) {
         try {
             return HttpRequest.newBuilder(new URI(url))
@@ -40,7 +40,7 @@ public abstract class AbstractApi {
             throw Utility.rethrow(e);
         }
     }
-    
+
     protected final HttpRequest postJson(String url, String jsonBody) {
         try {
             return HttpRequest.newBuilder(new URI(url))
@@ -55,6 +55,6 @@ public abstract class AbstractApi {
     protected HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
         return client.send(request, BodyHandlers.ofString());
     }
-    
-    
+
+
 }

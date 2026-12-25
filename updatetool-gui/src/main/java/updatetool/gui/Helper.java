@@ -12,7 +12,7 @@ import javafx.scene.layout.Priority;
 public class Helper {
 
     private Helper() {}
-    
+
     public static void exceptionDialog(Throwable t) {
         Alert alert = new Alert(AlertType.ERROR);
         alert.setTitle("Exception Dialog");

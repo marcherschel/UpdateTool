@@ -14,16 +14,16 @@ public final class OldExtraData extends ExtraData  {
 
     @SuppressFBWarnings("DM_EXIT")
     protected OldExtraData(String uri) {
-        
+
         if(uri != null) {
             String[] components = uri.split("\\&");
             for(String pair : components) {
                 if(pair.isBlank())
                     continue;
                 String[] kv = pair.split("\\=");
-                
+
                 String key, value;
-                
+
                 if(kv.length > 2) {
                     Logger.warn("ParsedURI: Encountered more than 2 K/V entries. Garbage date or bug? ({})", uri);
                     System.exit(-1);
@@ -35,8 +35,8 @@ public final class OldExtraData extends ExtraData  {
                     key = kv[0].trim();
                     value = kv[1].trim();
                 }
-                
-                try { 
+
+                try {
                     mapping.put(URLDecoder.decode(key, StandardCharsets.UTF_8), URLDecoder.decode(value, StandardCharsets.UTF_8));
                 } catch(Exception e) {
                     Logger.error("Tried to decode [KEY] := '{}'", key);
@@ -48,7 +48,7 @@ public final class OldExtraData extends ExtraData  {
             }
         }
     }
-    
+
     public void updateBadge(String key, String value) {
         var map = new LinkedHashMap<String, String>();
         map.put(key, value);
@@ -56,7 +56,7 @@ public final class OldExtraData extends ExtraData  {
         map.putAll(mapping);
         this.mapping = map;
     }
-    
+
     private String handlePlexEncoding(String s) {
      // Plex has some interesting encoding behavior that does not match with the java default implementation
         return URLEncoder.encode(s, StandardCharsets.UTF_8)
@@ -71,7 +71,7 @@ public final class OldExtraData extends ExtraData  {
     public String export() {
         if(mapping.isEmpty())
             return "";
-        
+
         StringBuilder sb = new StringBuilder();
         for(var entry : mapping.entrySet()) {
             sb.append(handlePlexEncoding(entry.getKey()));
@@ -80,7 +80,7 @@ public final class OldExtraData extends ExtraData  {
             sb.append("&");
         }
         sb.deleteCharAt(sb.length()-1);
-        
+
         return sb.toString();
     }
 }

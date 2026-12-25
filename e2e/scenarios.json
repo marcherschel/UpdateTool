@@ -1,0 +1,82 @@
+{
+  "_comment": "One entry per e2e run. fixture: e2e/fixtures/<fixture>.sql (+ patches), env: container env on top of the defaults in run.sh, keys: which fake API credentials UpdateTool gets, expect: path (see e2e/fixtures/<fixture>.json) -> updated; every other path must stay untouched. runs: how often UpdateTool runs on the same /config.",
+  "imdb-only": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": [],
+    "expect": ["imdb-tag", "new-tv-agent"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
+  },
+  "tmdb": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": ["tmdb"],
+    "expect": ["imdb-tag", "new-tv-agent", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv"],
+    "no_requests_to": ["api.thetvdb.com", "api4.thetvdb.com"]
+  },
+  "tvdb-v4": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": ["tvdb_pin"],
+    "expect": ["imdb-tag", "new-tv-agent", "tvdb-only", "new-tv-agent-tvdb", "legacy-tvdb"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com"]
+  },
+  "tvdb-v4-legacy": {
+    "fixture": "legacy",
+    "env": {},
+    "keys": ["tvdb_pin"],
+    "expect": ["legacy-imdb", "legacy-tvdb"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com"]
+  },
+  "tvdb-v3-legacy": {
+    "fixture": "legacy",
+    "env": {},
+    "keys": ["tvdb_v3"],
+    "expect": ["legacy-imdb", "legacy-tvdb"],
+    "no_requests_to": ["api.themoviedb.org", "api4.thetvdb.com"]
+  },
+  "all": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "CAPABILITIES": "DUMP_ENV_VARS_ON_STARTUP"},
+    "keys": ["tmdb", "tvdb_pin"],
+    "expect": ["imdb-tag", "new-tv-agent", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv", "tvdb-only", "new-tv-agent-tvdb", "legacy-tvdb"]
+  },
+  "new-agent": {
+    "fixture": "new",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "3"},
+    "keys": [],
+    "expect": ["new-tv-agent"]
+  },
+  "new-agent-locked": {
+    "fixture": "new",
+    "env": {},
+    "keys": [],
+    "expect": []
+  },
+  "no-tv-ignore": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "IGNORE_LIBS": "101", "CAPABILITIES": "NO_TV"},
+    "keys": ["tmdb"],
+    "expect": ["imdb-tag", "tmdb-only"]
+  },
+  "jdbc-bypass": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS": "false", "HACK_TO_BYPASS_THIS_ON_ARM_BUILDS": "yes"},
+    "keys": ["tmdb"],
+    "expect": ["imdb-tag", "new-tv-agent", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv"]
+  },
+  "modern": {
+    "fixture": "mixed",
+    "patches": ["mixed-modern"],
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": ["tmdb", "tvdb_pin"],
+    "expect": ["imdb-tag", "new-tv-agent", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv", "tvdb-only", "new-tv-agent-tvdb", "legacy-tvdb"]
+  },
+  "rerun": {
+    "fixture": "mixed",
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": ["tmdb", "tvdb_pin"],
+    "runs": 2,
+    "expect": ["imdb-tag", "new-tv-agent", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv", "tvdb-only", "new-tv-agent-tvdb", "legacy-tvdb"]
+  }
+}
