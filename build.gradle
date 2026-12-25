@@ -28,7 +28,7 @@ repositories {
 
 dependencies {
     implementation 'com.google.guava:guava:28.0-jre'
-    implementation 'com.jayway.jsonpath:json-path:2.9.0'
+    implementation 'com.jayway.jsonpath:json-path:2.10.0'
     implementation 'com.google.code.gson:gson:2.12.1'
     implementation 'org.xerial:sqlite-jdbc:3.49.1.0'
     implementation 'org.tinylog:tinylog-impl:2.7.0'
