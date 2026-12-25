@@ -29,17 +29,17 @@ repositories {
 dependencies {
     implementation 'com.google.guava:guava:28.2-jre'
     implementation 'com.jayway.jsonpath:json-path:3.0.0'
-    implementation 'com.google.code.gson:gson:2.12.1'
-    implementation 'org.xerial:sqlite-jdbc:3.49.1.0'
-    implementation 'org.tinylog:tinylog-impl:2.7.0'
+    implementation 'com.google.code.gson:gson:2.15.0'
+    implementation 'org.xerial:sqlite-jdbc:3.55.0.0'
+    implementation 'org.tinylog:tinylog-impl:2.8.1'
     implementation 'org.slf4j:slf4j-simple:2.0.20'
     implementation 'de.mynttt:ezconf:1.1.0'
-    implementation 'org.jsoup:jsoup:1.19.1'
+    implementation 'org.jsoup:jsoup:1.24.1'
     implementation 'net.minidev:json-smart:2.6.1'
 
     compileOnly 'com.github.spotbugs:spotbugs-annotations:4.10.5'
 
-    testImplementation platform('org.junit:junit-bom:5.14.5')
+    testImplementation platform('org.junit:junit-bom:6.1.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
