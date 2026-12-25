@@ -33,7 +33,7 @@ jobs:
   # requests always auto-merge instead of waiting on e2e runs against the live IMDb.
   changes:
     name: Detect channel-only change
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       channel_only: ${{ steps.decide.outputs.channel_only }}
@@ -63,7 +63,7 @@ jobs:
     name: Build and unit tests
     needs: changes
     if: needs.changes.outputs.channel_only != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,7 +87,7 @@ jobs:
   gui-standalone:
     name: Standalone GUI (linux)
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,7 +117,7 @@ jobs:
     name: Docker image
     needs: changes
     if: needs.changes.outputs.channel_only != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,7 +145,7 @@ jobs:
     name: e2e scenarios
     needs: changes
     if: needs.changes.outputs.channel_only != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       list: ${{ steps.list.outputs.list }}
@@ -162,7 +162,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.scenario }})
     needs: [image, e2e-scenarios]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -198,7 +198,7 @@ jobs:
     name: ci ok
     if: always()
     needs: [changes, build, gui-standalone, image, e2e]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
       - env:
