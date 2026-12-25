@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # Multi-arch image (linux/amd64, linux/arm64). Build from the repository root:
 #   docker buildx build -f updatetool-docker/Dockerfile --build-arg VERSION=X.Y.Z .
 # The jar is built from source here, so the image's SBOM and provenance describe what it runs.
