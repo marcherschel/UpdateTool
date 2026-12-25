@@ -3,7 +3,7 @@ name: release-tool
 # Tool release, started by hand: Actions -> release-tool -> Run workflow (on master) with the kind
 # of release. The version is never typed by hand (hack/next-version.sh tool). The CI suite runs on
 # the master commit; only when it passes is the bare tag X.Y.Z created on that commit. It publishes:
-#   docker.io/<DOCKER_IMAGE>:X.Y.Z, :X.Y, :X, :latest   linux/amd64 + linux/arm64, with SBOM and
+#   docker.io/<DOCKER_IMAGE>:X.Y.Z and :latest           linux/amd64 + linux/arm64, with SBOM and
 #                                                       provenance attestations, cosign signature
 #   GitHub release X.Y.Z   UpdateTool-X.Y.Z.jar (provenance + SBOM attestations), its SBOMs
 #                          (.spdx.json, .cdx.json), SHA256SUMS, SHA256SUMS.sigstore.json and the
@@ -183,15 +183,6 @@ jobs:
           registry: docker.io
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Image tags
-        id: tags
-        run: |
-          IFS=. read -r major minor _ <<<"$VERSION"
-          {
-            echo "tags<<EOF"
-            printf '%s\n' "${IMAGE}:${VERSION}" "${IMAGE}:${major}.${minor}" "${IMAGE}:${major}" "${IMAGE}:latest"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
       - name: Build and push linux/amd64 + linux/arm64
         id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -200,7 +191,9 @@ jobs:
           file: updatetool-docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.tags.outputs.tags }}
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
           build-args: |
             VERSION=${{ env.VERSION }}
             REVISION=${{ github.sha }}
