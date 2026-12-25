@@ -44,7 +44,7 @@ def currentPlatform = os.contains('win') ? 'win' : (os.contains('mac') ? 'mac' :
 
 dependencies {
     implementation 'org.tinylog:tinylog-impl:2.7.0'
-    implementation 'net.harawata:appdirs:1.2.2'
+    implementation 'net.harawata:appdirs:1.5.0'
     implementation 'org.slf4j:slf4j-simple:2.0.17'
 
     javafxFor(platforms[currentPlatform]).each { implementation it }
