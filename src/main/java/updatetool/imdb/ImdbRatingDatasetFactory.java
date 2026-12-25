@@ -20,16 +20,16 @@ import updatetool.imdb.ImdbDatabaseSupport.ImdbMetadataResult;
 public final class ImdbRatingDatasetFactory {
     public static final String SCRAPE_FAILED = "SCRAPE_FAILED";
     public static final String SCRAPE_DISABLED = "SCRAPE_DISABLED";
-    
+
     private static URL urlExceptionHack() {
-        
+
         try {
             return URI.create("https://datasets.imdbws.com/title.ratings.tsv.gz").toURL();
         } catch (Exception e) {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private static final URL DATASET_URL = urlExceptionHack();
     private static final String LAST_UPDATE = "ratingSetLastUpdate";
     private static final String RATING_SET_TEMP = "__tmp_rating.gz";
@@ -37,11 +37,11 @@ public final class ImdbRatingDatasetFactory {
     private static long UPDATE_DATA_INTERVAL = TimeUnit.DAYS.toMillis(1);
 
     private ImdbRatingDatasetFactory() {}
-    
+
     public static class ScreenScrapedRating implements ExportedRating {
         private String rating, imdbId, title;
         private ImdbScraper scraper;
-        
+
         public ScreenScrapedRating(String rating, String imdbId, String title, ImdbScraper scraper) {
             this.rating = rating;
             this.imdbId = imdbId;
@@ -76,7 +76,7 @@ public final class ImdbRatingDatasetFactory {
                 }
             }
         }
-        
+
     }
 
     public static void requestSet() throws ImdbDatasetAcquireException {
@@ -101,7 +101,7 @@ public final class ImdbRatingDatasetFactory {
             throw new ImdbDatasetAcquireException("Failed to acquire imdb dataset!", e);
         }
     }
-    
+
     private static long lastUpdated() {
         var p = Main.PWD.resolve(LAST_UPDATE);
         try {
@@ -110,7 +110,7 @@ public final class ImdbRatingDatasetFactory {
             return 0;
         }
     }
-    
+
     private static void fetchData() {
         try {
             downloadData();
@@ -124,14 +124,14 @@ public final class ImdbRatingDatasetFactory {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private static void downloadData() throws IOException {
         Logger.info("Downloading IMDB rating set from: {}", DATASET_URL.toString());
         var in = DATASET_URL.openStream();
         Files.copy(in, Main.PWD.resolve(RATING_SET_TEMP), StandardCopyOption.REPLACE_EXISTING);
         Logger.info("Download succeeded @ ./{}", RATING_SET_TEMP);
     }
-    
+
     private static void extractData() throws IOException {
         Logger.info("Extracting dataset...");
         var gzip = new GZIPInputStream(Files.newInputStream(Main.PWD.resolve(RATING_SET_TEMP)));
@@ -139,13 +139,13 @@ public final class ImdbRatingDatasetFactory {
         Files.deleteIfExists(Main.PWD.resolve(RATING_SET_TEMP));
         Logger.info("Extraction completed.");
     }
-    
+
     public static HashMap<ImdbMetadataResult, ExportedRating> loadFromDataset(List<ImdbMetadataResult> items, ImdbScraper scraper) {
         var data = new HashMap<ImdbMetadataResult, ExportedRating>();
-        
+
         var lookup = new HashMap<String, ImdbMetadataResult>();
         items.forEach(i -> lookup.put(i.imdbId, i));
-        
+
         // Stage 1: Process ITEMS that are for sure in the dataset
         Logger.info("Reading data of IMDB Dataset via Buffer...");
         try(var reader = Files.newBufferedReader(Main.PWD.resolve(RATING_SET))) {
@@ -155,9 +155,9 @@ public final class ImdbRatingDatasetFactory {
                 var split = s.split("\\s+");
                 var imdbId = split[0];
                 var rating = split[1];
-                
+
                 var candidate = lookup.remove(imdbId);
-                
+
                 if(candidate != null) {
                     data.put(candidate, new ScreenScrapedRating(rating, imdbId, candidate.title, scraper));
                 }
@@ -165,7 +165,7 @@ public final class ImdbRatingDatasetFactory {
         } catch(IOException e) {
             throw Utility.rethrow(e);
         }
-        
+
         // Stage 2: Prepare leftovers to be screenscraped if enabled
         lookup.values().forEach(i -> data.put(i, new ScreenScrapedRating(null, i.imdbId, i.title, scraper)));
 

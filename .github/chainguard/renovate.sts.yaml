@@ -1,0 +1,19 @@
+# octo-sts trust policy for .github/workflows/renovate.yaml: the workflow on master exchanges its
+# GitHub OIDC token for a short-lived installation token with these permissions
+# (https://github.com/octo-sts/app). Needs the octo-sts GitHub App installed on this repository.
+issuer: https://token.actions.githubusercontent.com
+# GitHub issues an OIDC subject with immutable owner and repository IDs
+# (repo:marcherschel@22261092/UpdateTool@230348682:ref:...) for new repositories; accept that and
+# the classic form. The pinned IDs keep a renamed or re-created repository of the same name from matching.
+subject_pattern: repo:marcherschel(@22261092)?/UpdateTool(@230348682)?:ref:refs/heads/master
+claim_pattern:
+  job_workflow_ref: marcherschel/UpdateTool/\.github/workflows/renovate\.yaml@refs/heads/master
+
+permissions:
+  checks: write
+  contents: write
+  issues: write
+  members: read
+  pull_requests: write
+  statuses: write
+  workflows: write

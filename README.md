@@ -2,10 +2,10 @@
 
 A tool to update the IMDB ratings for Plex libraries that contain movies via the IMDB, TMDB and TVDB agents.
 
-![GitHub](https://img.shields.io/github/license/mynttt/updatetool)
-![GitHub issues](https://img.shields.io/github/issues/mynttt/updatetool)
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/mynttt/updatetool)
-![GitHub top language](https://img.shields.io/github/languages/top/mynttt/updatetool)
+![GitHub](https://img.shields.io/github/license/marcherschel/UpdateTool)
+![GitHub issues](https://img.shields.io/github/issues/marcherschel/UpdateTool)
+![GitHub release (latest by date)](https://img.shields.io/github/v/release/marcherschel/UpdateTool)
+![GitHub top language](https://img.shields.io/github/languages/top/marcherschel/UpdateTool)
 ![Docker Image Size (tag)](https://img.shields.io/docker/image-size/mynttt/updatetool/latest)
 ![Docker Pulls](https://img.shields.io/docker/pulls/mynttt/updatetool)
 <span class="badge-paypal"><a href="https://paypal.me/mynttt" title="Donate to this project using Paypal"><img src="https://img.shields.io/badge/paypal-donate-yellow.svg" alt="PayPal donate button" /></a></span>
@@ -47,8 +47,8 @@ A tool to update the IMDB ratings for Plex libraries that contain movies via the
 
 -----
 
-- to run this without docker on Linux in a headless mode check out [this issue](https://github.com/mynttt/UpdateTool/issues/70)
-- if you want to run this on Windows without docker look [here](https://github.com/mynttt/UpdateTool/wiki/Installation-on-Windows) - there is also a GUI for the tool that is discussed [here](#GUI).
+- to run this without docker on Linux in a headless mode check out [this issue](https://github.com/marcherschel/UpdateTool/issues/70)
+- if you want to run this on Windows without docker look [here](https://github.com/marcherschel/UpdateTool/wiki/Installation-on-Windows) - there is also a GUI for the tool that is discussed [here](#GUI).
 
 ## What does this do?
 
@@ -79,7 +79,7 @@ In my library with 1800 movies it transformed entries for 698 items and 1000+ en
 
 # Docker
 
-Docker is on [dockerhub](https://hub.docker.com/r/mynttt/updatetool) | [UnRaid instructions](#docker-on-unraid)
+Docker is on [dockerhub](https://hub.docker.com/r/mynttt/updatetool) (`linux/amd64`, `linux/arm64`). Every release image comes with an SBOM, build provenance and a cosign signature, see [Verifying a release](#verifying-a-release).
 
 ## Environment Variables Guide
 
@@ -102,15 +102,7 @@ Name | Description | Deprecation
 :-------------------------:|:-------------------------:|:-------------------------:|
 `TVDB_AUTH_STRING`|Enables TVDB Series library processing|API Key is enough for this tool to work
 
-## Docker on UnRaid
-
-~~There is a template repository available now: https://github.com/mynttt/unraid-templates~~ - No support for UnRaid atm - make sure to just run the docker image there.
-
-After completing the configuration steps, you can start the container. If it has errors, it will stop. The log in the config folder shows you what it does or why it crashed if that happens.
-
-*TMDB and TVDB are optional settings that are not required for base movie imdb operations! TMDB unlocks matching for movies that have a TMBD match for whatever reason, TMDB matched series libraries and TVDB allows to update series as well!*
-
-## To run your docker without UnRaid templates:
+## Running the docker image
 
 ```bash
 docker pull mynttt/updatetool
@@ -269,7 +261,7 @@ OVERRIDE_DATABASE_LOCATION="/opt/myspecialpath/theplexdb"
 
 ### Technical Runtime requirements
 
-- Java >= 21
+- Java >= 25
 
 This tool supplies one mode at the moment:
 
@@ -304,10 +296,49 @@ java -jar UpdateTool-xxx.jar imdb-docker {schedule=5}
 
 ### GUI
 
-There is also a GUI to assist users that feel uncomfortable with the CLI way of interacting with the tool. It supports Windows, MacOS and Linux and only [requires the Java 21+ runtime](https://adoptium.net/de/temurin/releases?version=21&os=any&arch=any) and can be downloaded [here](https://github.com/mynttt/UpdateTool/releases/tag/g1.0.9).
+There is also a GUI to assist users that feel uncomfortable with the CLI way of interacting with the tool. It supports Windows, macOS and Linux (x64 and ARM) and can be downloaded from the [GUI releases](https://github.com/marcherschel/UpdateTool/releases?q=GUI) (tags `gX.Y.Z`):
 
-![](https://raw.githubusercontent.com/mynttt/UpdateTool/master/img/gui.PNG)
+- `UpdateTool-GUI-<platform>-X.Y.Z-standalone.zip|tar.gz` brings its own Java runtime: **no Java installation needed**. Unpack it and start `UpdateTool-GUI` (on macOS `UpdateTool-GUI.app`; it is not signed by Apple, so open it with right click -> Open the first time).
+- `UpdateTool-GUI-<platform>-X.Y.Z.jar` runs on an installed [Java 25+ runtime](https://adoptium.net/temurin/releases?version=25).
 
-To use the GUI just double click on the jar file. The GUI will automatically download and update the used version of UpdateTool. You are only required to set the path to the Plex Media Server data folder and submit a path to your java executable. If you want to enable TMDB/TVDB resolvement simply tick the boxes and supply the API keys via the text fields. To start and stop the tool use the respective buttons.
+![](https://raw.githubusercontent.com/marcherschel/UpdateTool/master/img/gui.PNG)
 
-If you use an apple device with silicon architecture and the GUI-jar is not starting correctly check the workaround [here](https://github.com/marcherschel/UpdateTool/issues/127).
+The GUI automatically downloads and updates the used version of UpdateTool (checked against the release's `SHA256SUMS`) and runs it with the same Java runtime the GUI runs on, which it shows at the bottom. You are only required to set the path to the Plex Media Server data folder. If you want to enable TMDB/TVDB resolvement simply tick the boxes and supply the API keys via the text fields. To start and stop the tool use the respective buttons.
+
+# Releases
+
+Releases are cut by the GitHub Actions workflows, never by hand:
+
+- **UpdateTool** (jar + docker image): Actions -> `release-tool` -> Run workflow on `master` with `patch`, `minor` or `major`. The CI suite (build, unit tests, e2e) runs first; only then are the tag `X.Y.Z`, the docker image and the GitHub release created. `VERSION` on `master` - the update channel of running GUIs and containers - moves last, through a pull request that CI checks and auto-merges.
+- **GUI**: Actions -> `release-gui` -> Run workflow on `master`. Builds the jars and the standalone apps for all five platforms, starts each of them once, then tags `gX.Y.Z`, releases and moves `updatetool-gui/VERSION` last (again through an auto-merged pull request).
+
+`master` is protected by a ruleset: the `ci ok` check must pass for every change. Renovate and the channel pull requests use short-lived [octo-sts](https://github.com/octo-sts/app) tokens (`.github/chainguard/*.sts.yaml`), so the octo-sts GitHub App must be installed on the repository. Pushing to Docker Hub needs the repository variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` (optional variable `DOCKER_IMAGE`, default `mynttt/updatetool`).
+
+## Verifying a release
+
+```sh
+# Jar: build provenance and SBOM attestations
+gh attestation verify UpdateTool-X.Y.Z.jar --repo marcherschel/UpdateTool
+gh attestation verify UpdateTool-X.Y.Z.jar --repo marcherschel/UpdateTool --predicate-type https://spdx.dev/Document/v2.3
+# Checksums: keyless cosign signature from the release workflow
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/marcherschel/UpdateTool/\.github/workflows/release-(tool|gui)\.yaml@refs/heads/master$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+# Docker image: signature, provenance, SBOM
+cosign verify mynttt/updatetool:X.Y.Z \
+  --certificate-identity-regexp '^https://github\.com/marcherschel/UpdateTool/\.github/workflows/release-tool\.yaml@refs/heads/master$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://docker.io/mynttt/updatetool:X.Y.Z --repo marcherschel/UpdateTool
+docker buildx imagetools inspect mynttt/updatetool:X.Y.Z --format '{{ json .SBOM }}'
+```
+
+# Development
+
+`./gradlew build` builds UpdateTool and the GUI (Java 25). The e2e suite (`e2e/`, run by CI for every pull request) runs the docker image against Plex databases built from `e2e/fixtures/*.sql` - small anonymized samples of real libraries covering every agent and schema UpdateTool handles - with TMDB and TVDB mocked through Docker DNS aliases and the real IMDb:
+
+```sh
+docker buildx build -f updatetool-docker/Dockerfile --load -t updatetool:e2e .
+e2e/run.sh --list
+e2e/run.sh all
+```

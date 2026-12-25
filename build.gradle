@@ -2,15 +2,25 @@ plugins {
     id 'java'
     id 'application'
     id 'eclipse'
-    id 'net.ltgt.errorprone' version '4.3.0'
+    id 'com.github.spotbugs' version '6.5.15'
+    id 'com.diffplug.spotless' version '8.12.0'
 }
 
-version = '2.0.0'
-java.sourceCompatibility = JavaVersion.VERSION_21
-compileJava.options.encoding = 'UTF-8'
+// Release builds pass -Pversion=X.Y.Z. Every other build is the last release (VERSION) plus -dev.
+if (version == 'unspecified') {
+    version = file('VERSION').text.trim() + '-dev'
+}
 
-new File(projectDir, "VERSION").text = version
-new File(projectDir, "src/main/resources/VERSION").text = version
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
 
 repositories {
     mavenCentral()
@@ -18,38 +28,35 @@ repositories {
 
 dependencies {
     implementation 'com.google.guava:guava:28.0-jre'
+    implementation 'com.jayway.jsonpath:json-path:2.9.0'
+    implementation 'com.google.code.gson:gson:2.12.1'
+    implementation 'org.xerial:sqlite-jdbc:3.49.1.0'
+    implementation 'org.tinylog:tinylog-impl:2.7.0'
+    implementation 'org.slf4j:slf4j-simple:2.0.17'
+    implementation 'de.mynttt:ezconf:1.1.0'
+    implementation 'org.jsoup:jsoup:1.19.1'
+    implementation 'net.minidev:json-smart:2.5.2'
 
-    // https://mvnrepository.com/artifact/com.jayway.jsonpath/json-path
-    implementation group: 'com.jayway.jsonpath', name: 'json-path', version: '2.9.0'
+    compileOnly 'com.github.spotbugs:spotbugs-annotations:4.10.5'
 
-    // https://mvnrepository.com/artifact/com.google.code.gson/gson
-    implementation group: 'com.google.code.gson', name: 'gson', version: '2.12.1'
-
-    // https://mvnrepository.com/artifact/org.xerial/sqlite-jdbc
-    implementation group: 'org.xerial', name: 'sqlite-jdbc', version: '3.49.1.0'
-
-    // https://mvnrepository.com/artifact/org.tinylog/tinylog-impl
-    implementation group: 'org.tinylog', name: 'tinylog-impl', version: '2.7.0'
-    
-    // https://mvnrepository.com/artifact/org.slf4j/slf4j-simple
-    implementation group: 'org.slf4j', name: 'slf4j-simple', version: '2.0.17'
-    
-    // https://mvnrepository.com/artifact/de.mynttt/ezconf
-    implementation group: 'de.mynttt', name: 'ezconf', version: '1.1.0'
-    
-    // https://mvnrepository.com/artifact/org.jsoup/jsoup
-    implementation group: 'org.jsoup', name: 'jsoup', version: '1.19.1'
-    
-    // https://mvnrepository.com/artifact/net.minidev/json-smart
-    implementation group: 'net.minidev', name: 'json-smart', version: '2.5.2'
-
-    compileOnly 'com.github.spotbugs:spotbugs-annotations:4.7.3'
-    
-    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.5.2'
-    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.5.2'
-    
-    errorprone("com.google.errorprone:error_prone_core:2.42.0")
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+// The version is a build output, never a file in src/: the jar reads it from /VERSION.
+def generatedResources = layout.buildDirectory.dir('generated/resources/version')
+def writeVersion = tasks.register('writeVersion') {
+    def v = project.version.toString()
+    inputs.property('version', v)
+    outputs.dir(generatedResources)
+    doLast {
+        def out = generatedResources.get().file('VERSION').asFile
+        out.parentFile.mkdirs()
+        out.text = v
+    }
+}
+sourceSets.main.resources.srcDir(writeVersion)
 
 run {
     standardInput = System.in
@@ -64,28 +71,52 @@ test {
 }
 
 jar {
+    archiveFileName = "UpdateTool-${project.version}.jar"
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // Reproducible: same sources, same jar.
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 
     manifest {
         attributes(
-            'Built-By'       : System.properties['user.name'],
-            'Build-Timestamp': new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ").format(new Date()),
-            'Build-Revision' : version,
-            'Created-By'     : "Gradle ${gradle.gradleVersion}",
-            'Build-Jdk'      : "${System.properties['java.version']} (${System.properties['java.vendor']} ${System.properties['java.vm.version']})",
-            'Build-OS'       : "${System.properties['os.name']} ${System.properties['os.arch']} ${System.properties['os.version']}",
-            "Main-Class"     : "updatetool.Main"
+            'Main-Class'            : 'updatetool.Main',
+            'Implementation-Title'  : 'UpdateTool',
+            'Implementation-Version': project.version
         )
     }
 
     from {
         configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
     }
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
 }
 
-tasks.withType(JavaCompile).configureEach {
-    options.errorprone {
-        enabled = false
-        option("errorprone.failOnError", "false")
+// Static analysis (./gradlew check): SpotBugs on the main code. Findings the code already
+// documents as intended carry @SuppressFBWarnings.
+spotbugs {
+    effort = 'max'
+    reportLevel = 'medium'
+    excludeFilter = file('config/spotbugs-exclude.xml')
+}
+tasks.named('spotbugsTest') { enabled = false }
+tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
+    reports { html { required = true }; xml { required = true } }
+}
+
+// Formatting (./gradlew spotlessCheck, fix with ./gradlew spotlessApply): whitespace and imports
+// only, so the existing style of the code base stays as it is.
+spotless {
+    java {
+        target 'src/**/*.java', 'updatetool-gui/src/**/*.java'
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        leadingTabsToSpaces(4)
+        endWithNewline()
+    }
+    groovyGradle {
+        target '*.gradle', 'updatetool-gui/*.gradle'
+        trimTrailingWhitespace()
+        leadingTabsToSpaces(4)
+        endWithNewline()
     }
 }

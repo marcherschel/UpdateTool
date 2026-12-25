@@ -35,7 +35,7 @@ import updatetool.common.Utility;
 public class Main {
     public static final Path PWD = Paths.get(".");
     public static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(6, new ThreadFactoryBuilder().setDaemon(true).build());
-    
+
     private static final Map<String, Implementation> IMPLEMENTATIONS = new HashMap<>();
     private static final Scheduler SCHEDULER = new Scheduler();
     private static final Validate<String> _V = s -> s == null || s.isBlank() ? "parameter must not be null/empty" : null;
@@ -51,14 +51,14 @@ public class Main {
             return "FAILED_TO_READ_VERSION";
         }
     }
-    
+
     public static final String VERSION = loadVersion();
 
     public static void main(String[] args) throws Exception {
         preLogPurge();
         Class.forName("org.sqlite.JDBC");
         Mitigations.executeMitigations();
-        
+
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             Logger.error("Uncaught " + e.getClass().getSimpleName() + " exception encountered...");
             Logger.error("Please contact the maintainer of the application with the stacktrace below if you think this is unwanted behavior.");
@@ -68,19 +68,19 @@ public class Main {
             Logger.error("The application will terminate now. (Version: " + VERSION + ")");
             System.exit(-1);
         });
-        
+
         loadImplementations();
         var parsedArgs = processArgs(args);
-        
+
         if(parsedArgs.isEmpty()) {
             printHelp();
             System.exit(-1);
         }
-        
+
         Logger.info("Java Version: {}", System.getProperty("java.version"));
         Logger.info("Running version: {}", VERSION);
         Logger.info("Args: {}", parsedArgs);
-        
+
         for(var impl : IMPLEMENTATIONS.values()) {
             var implArgs = parsedArgs.get(impl.id);
             Logger.info("<< INIT: {} @ {} >>", impl.id, implArgs);
@@ -88,10 +88,10 @@ public class Main {
             Logger.info("<< INIT SUCCESS >>");
             SCHEDULER.prepare(impl);
         }
-        
+
         SCHEDULER.go();
     }
-    
+
     private static void loadImplementations() throws URISyntaxException, IOException {
         URI uri = Main.class.getResource("/desc").toURI();
         Path myPath;
@@ -101,9 +101,11 @@ public class Main {
         } else {
             myPath = Paths.get(uri);
         }
-        Files.walk(myPath, 1).filter(p -> p.getFileName().toString().endsWith(".ez")).forEach(Main::loadImplementation);
+        try(var paths = Files.walk(myPath, 1)) {
+            paths.filter(p -> fileName(p).endsWith(".ez")).forEach(Main::loadImplementation);
+        }
     }
-    
+
     private static void loadImplementation(Path p) {
         try {
             var c = EzConf.defaultParser().parse(p);
@@ -126,7 +128,7 @@ public class Main {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private static Map<String, Map<String, String>> processArgs(String[] args) {
         Map<String, Map<String, String>> map = new HashMap<>();
         if(args.length % 2 != 0)
@@ -155,18 +157,27 @@ public class Main {
         return map;
     }
 
+    private static String fileName(Path p) {
+        var name = p.getFileName();
+        return name == null ? "" : name.toString();
+    }
+
+    private static List<Path> logFiles() throws IOException {
+        try(var paths = Files.list(Main.PWD)) {
+            return paths.filter(p -> fileName(p).startsWith("updatetool.")).collect(Collectors.toList());
+        }
+    }
+
     private static void preLogPurge() throws IOException {
-        var files = Files.list(Main.PWD)
-            .filter(p -> p.getFileName().toString().startsWith("updatetool."))
-            .collect(Collectors.toList());
+        var files = logFiles();
         for(var p : files)
             Files.delete(p);
     }
-    
+
     public static void printHelp() {
         System.out.println();
         System.out.println("UpdateTool - v: " + VERSION);
-        System.out.println("Contact: https://github.com/mynttt/UpdateTool");
+        System.out.println("Contact: https://github.com/marcherschel/UpdateTool");
         System.out.println("");
         System.out.println("Invoke tools: [[tool-id] {args}]+");
         System.out.println("Example for multiple tools: imdb-docker {invoke=12} age-rating {invoke=12,config=rating.ez}");
@@ -184,8 +195,7 @@ public class Main {
     }
 
     static void rollingLogPurge() throws IOException {
-        var files = Files.list(Main.PWD)
-                .filter(p -> p.getFileName().toString().startsWith("updatetool.")).collect(Collectors.toList());
+        var files = logFiles();
         var keep = files.stream().max((p1, p2) -> {
             try {
                 return Files.getLastModifiedTime(p2).compareTo(Files.getLastModifiedTime(p1));
@@ -221,12 +231,12 @@ class Scheduler {
             service.scheduleAtFixedRate(v, 1, run, TimeUnit.HOURS);
             Logger.info("Scheduled {} task to run @ every {} hour(s).", k, run);
         });
-        
+
         runAtStartup.forEach(k -> {
             tasks.add(jobs.get(k));
             Logger.info("Queued task {} for immediate execution.", k);
         });
-        
+
         Logger.info("Running supplied tasks immediately NOW!");
         tasks.forEach(service::submit);
     }
@@ -236,7 +246,7 @@ class TaskWrapper implements Runnable {
     private int executionCount;
     private final String id;
     private final Runnable implementation;
-    
+
     public TaskWrapper(String id, Runnable implementation) {
         this.id = id;
         this.implementation = implementation;
@@ -258,5 +268,3 @@ class TaskWrapper implements Runnable {
         Logger.info("Completed {} in {}. - Invoking next task or going to sleep. It is safe to suspend execution if no other task is being invoked immediately.", id, Utility.humanReadableFormat(Duration.between(start, end)));
     }
 }
-
-

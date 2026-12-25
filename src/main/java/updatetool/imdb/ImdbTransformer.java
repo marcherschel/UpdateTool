@@ -7,6 +7,7 @@ import static updatetool.Globals.isNewAgent;
 import static updatetool.common.Utility.areEqualDouble;
 import static updatetool.common.Utility.doubleToOneDecimalString;
 import java.util.Map;
+import java.util.Objects;
 import org.tinylog.Logger;
 import updatetool.api.ExportedRating;
 import updatetool.common.Capabilities;
@@ -14,31 +15,31 @@ import updatetool.common.ExtraData;
 import updatetool.imdb.ImdbDatabaseSupport.ImdbMetadataResult;
 
 public class ImdbTransformer {
-    
+
     public static boolean needsUpdate(Map.Entry<ImdbMetadataResult, ExportedRating> check) {
         var meta = check.getKey();
         var imdb = check.getValue();
         double d = 0;
-        
+
         try {
-            d = Double.parseDouble(imdb.exportRating());
-        } catch(NumberFormatException | NullPointerException e) {
-            if(ImdbRatingDatasetFactory.SCRAPE_DISABLED.equals(imdb.exportRating())) { 
-                return false; 
+            d = Double.parseDouble(Objects.requireNonNullElse(imdb.exportRating(), ""));
+        } catch(NumberFormatException e) {
+            if(ImdbRatingDatasetFactory.SCRAPE_DISABLED.equals(imdb.exportRating())) {
+                return false;
             }
-            
+
             if(!ImdbRatingDatasetFactory.SCRAPE_FAILED.equals(imdb.exportRating())) {
                 Logger.warn("Ignoring: '" + meta.title + "' with IMDB ID: " + meta.imdbId + " supplies no valid rating := '{}'", imdb.exportRating());
             }
-            
+
             return false;
         }
-        
+
         boolean isNewAgent = isNewAgent(meta);
         Double actualRating = isNewAgent ? meta.audienceRating : meta.rating;
-        
+
         ExtraData e = ExtraData.of(meta.extraData);
-        
+
         return actualRating == null
                 || !areEqualDouble(actualRating, d, 3)
                 || !e.contains(isNewAgent ? NEW_IMDB : OLD_IMDB)
@@ -49,35 +50,35 @@ public class ImdbTransformer {
         var meta = target.getKey();
         var imdb = target.getValue();
         double d = Double.parseDouble(imdb.exportRating());
-        
+
         boolean isNewAgent = isNewAgent(meta);
         Double actualRating = isNewAgent ? meta.audienceRating : meta.rating;
-        
+
         if(actualRating == null || !areEqualDouble(actualRating, d, 3)) {
             Logger.info("Adjust rating: " + doubleToOneDecimalString(actualRating) + " -> " + d + " for " + meta.title);
-            
+
             if(isNewAgent) {
                 meta.audienceRating = d;
             } else {
                 meta.rating = d;
             }
         }
-        
+
         ExtraData extra = ExtraData.of(meta.extraData);
-        
+
         if(!ImdbDockerImplementation.checkCapability(Capabilities.DONT_STRIP_OTHER_RATING_PROVIDERS)) {
             if(extra.containsAny(STRIP)) {
                 Logger.info("(Remove) Stripping useless badge data (RT, TMDB, TVDB) for: {}", meta.title);
                 STRIP.forEach(p -> extra.deleteKey(p.getKey()));
             }
         }
-        
+
         var targetBadge = isNewAgent ? NEW_IMDB : OLD_IMDB;
         if(!extra.contains(targetBadge)) {
             Logger.info("(Set) Set IMDB Badge for: {}", meta.title);
             extra.updateBadge(targetBadge.getKey(), targetBadge.getValue());
         }
-        
+
         meta.extraData = extra.export();
     }
 

@@ -1,0 +1,13 @@
+{
+ "tmdb": {
+  "episode": {},
+  "movie": {},
+  "tv": {}
+ },
+ "tvdb": {
+  "episode": {},
+  "legacy_episode": {},
+  "movie": {},
+  "series": {}
+ }
+}

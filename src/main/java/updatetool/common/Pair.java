@@ -5,20 +5,20 @@ import java.util.Objects;
 public final class Pair<K, V> {
     private final K key;
     private final V value;
-    
+
     private Pair(K key, V value) {
         this.key = key;
         this.value = value;
     }
-    
+
     public K getKey() {
         return key;
     }
-    
+
     public V getValue() {
         return value;
     }
-    
+
     public static <K, V> Pair<K, V> of(K key, V value) {
         Objects.requireNonNull(key, "key must not be null");
         return new Pair<>(key, value);

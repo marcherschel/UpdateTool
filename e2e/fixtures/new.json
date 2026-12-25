@@ -1,0 +1,173 @@
+{
+ "fixture": "new",
+ "items": [
+  {
+   "id": 1066,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt5733210",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1083,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt0815241",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1236,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt0113280",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1244,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt0338290",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1268,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt4778500",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1293,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt8075192",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1397,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt5022872",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1493,
+   "kind": "movie",
+   "section": 5,
+   "path": "skipped-library",
+   "imdb": "tt0377092",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1957,
+   "kind": "show",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt6468322",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1958,
+   "kind": "season",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 1959,
+   "kind": "episode",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 1970,
+   "kind": "show",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt2861424",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1971,
+   "kind": "season",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 1973,
+   "kind": "episode",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt5218350",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1974,
+   "kind": "episode",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt5218370",
+   "field": "audience_rating"
+  },
+  {
+   "id": 1975,
+   "kind": "episode",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt5218386",
+   "field": "audience_rating"
+  },
+  {
+   "id": 2068,
+   "kind": "show",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt5421602",
+   "field": "audience_rating"
+  },
+  {
+   "id": 2069,
+   "kind": "season",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 2070,
+   "kind": "episode",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt6175932",
+   "field": "audience_rating"
+  },
+  {
+   "id": 2071,
+   "kind": "episode",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt6314718",
+   "field": "audience_rating"
+  },
+  {
+   "id": 2072,
+   "kind": "episode",
+   "section": 3,
+   "path": "new-tv-agent",
+   "imdb": "tt6314732",
+   "field": "audience_rating"
+  }
+ ]
+}

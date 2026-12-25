@@ -15,16 +15,16 @@ import updatetool.imdb.ImdbPipeline.ImdbPipelineConfiguration;
 public class ImdbLibraryMetadata {
     private final HashMap<String, List<ImdbMetadataResult>> metadata = new HashMap<>();
     private final HashMap<Integer, ImdbMetadataResult> mapping = new HashMap<>();
-    
+
     private ImdbLibraryMetadata() {}
 
     public static ImdbLibraryMetadata fetchAll(List<Library> libraries, ImdbDatabaseSupport db, ImdbPipelineConfiguration configuration, EnumSet<Capabilities> capabilities) {
         var meta = new ImdbLibraryMetadata();
         for(var lib : libraries) {
             List<ImdbMetadataResult> list = new ArrayList<>(100);
-            
+
             var skipRequestEntries = lib.type == LibraryType.SERIES && capabilities.contains(Capabilities.IGNORE_TV_SHOW_EPISODES);
-            
+
             if(skipRequestEntries) {
                 Logger.info("IGNORE_TV_SHOW_EPISODES set for TV Show library: {} ({}) - will not process TV Episodes.", lib.name, lib.id);
             } else {
@@ -43,7 +43,7 @@ public class ImdbLibraryMetadata {
 
             meta.metadata.put(lib.uuid, list);
         }
-        
+
         return meta;
     }
 

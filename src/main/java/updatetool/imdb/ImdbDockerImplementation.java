@@ -24,6 +24,7 @@ import updatetool.common.Capabilities;
 import updatetool.common.DatabaseSupport;
 import updatetool.common.DatabaseSupport.Library;
 import updatetool.common.KeyValueStore;
+import updatetool.common.Redact;
 import updatetool.common.SqliteDatabaseProvider;
 import updatetool.common.Utility;
 import updatetool.common.externalapis.AbstractApi.ApiVersion;
@@ -37,12 +38,12 @@ import updatetool.imdb.ImdbPipeline.ImdbPipelineConfiguration;
 public class ImdbDockerImplementation extends Implementation {
     private static final Set<Long> IGNORE_LIBRARIES = new HashSet<>(),
                                    UNLOCK_FOR_NEW_TV_AGENT = new HashSet<>();
-    
+
     private static final EnumSet<Capabilities> CAPABILITIES = EnumSet.allOf(Capabilities.class);
     public static final boolean checkCapability(Capabilities capability) {
         return CAPABILITIES.contains(capability);
     }
-    
+
     private int runEveryNhour = 12;
     private String apikeyTmdb, apiauthTvdb;
     private Path plexdata;
@@ -51,7 +52,7 @@ public class ImdbDockerImplementation extends Implementation {
     public ImdbDockerImplementation(String id, String desc, String usage, String help) {
         super(id, desc, usage, help);
     }
-    
+
     @Override
     @SuppressFBWarnings("DM_EXIT")
     public void bootstrap(Map<String, String> args) throws Exception {
@@ -64,15 +65,15 @@ public class ImdbDockerImplementation extends Implementation {
         String unlockForNewTvAgent = System.getenv("UNLOCK_FOR_NEW_TV_AGENT");
         String overrideDatabaseLocation = System.getenv("OVERRIDE_DATABASE_LOCATION");
         String executeUpdatesOverPlexSqliteVersion = System.getenv("USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS");
-        
+
         if(executeUpdatesOverPlexSqliteVersion == null) {
             if(System.getenv("HACK_TO_BYPASS_THIS_ON_ARM_BUILDS") == null) {
                 Logger.error("You have started UpdateTool without the environment variable USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS set to Plex's SQLite binary. Because of database corruption issues in the past it is no longer allowed to run UpdateTool that way.");
-                Logger.error("More information here: https://github.com/mynttt/UpdateTool/wiki/FAQ:-Database-Corruption-Issues");
+                Logger.error("More information here: https://github.com/marcherschel/UpdateTool/wiki/FAQ:-Database-Corruption-Issues");
                 System.exit(-1);
             }
         }
-        
+
         EnumSet<Capabilities> capabilities = CAPABILITIES;
         final List<Capabilities> parsed = new ArrayList<>();
 
@@ -88,7 +89,7 @@ public class ImdbDockerImplementation extends Implementation {
                 System.exit(-1);
             }
         }
-        
+
         if(!parsed.isEmpty()) {
             capabilities.removeAll(Capabilities
                     .getUserFlags()
@@ -99,9 +100,9 @@ public class ImdbDockerImplementation extends Implementation {
         } else {
             capabilities.removeAll(Capabilities.getUserFlags());
         }
-        
+
         if(capabilities.contains(Capabilities.DUMP_ENV_VARS_ON_STARTUP)) {
-            Logger.info("DUMP OF ENV_VARS: [{}]",System.getenv());
+            Logger.info("DUMP OF ENV_VARS: [{}]", Redact.env(System.getenv()));
         }
 
         Objects.requireNonNull(data, "Environment variable PLEX_DATA_DIR is not set");
@@ -120,7 +121,7 @@ public class ImdbDockerImplementation extends Implementation {
             new TmdbApiV3(apikeyTmdb, null, null, null, null);
             Logger.info("TMDB API key enabled TMDB <=> IMDB matching. Will process TMDB backed Movie and TV Series libraries and TMDB orphans.");
         }
-        
+
         if(tvdbAuthLegacy != null && !tvdbAuthLegacy.isBlank()) {
             Logger.warn("Don't use legacy environment variable TVDB_AUTH_STRING. Use TVDB_API_KEY instead by only providing the TVDB API key.");
             String[] info = tvdbAuthLegacy.split(";");
@@ -130,7 +131,7 @@ public class ImdbDockerImplementation extends Implementation {
                 Logger.error("Invalid TVDB API authorization string given. Must contain 3 items seperated by a ';'. Will ignore TV Series with the TVDB agent.");
             }
         }
-        
+
         if(tvdbApiKey == null || tvdbApiKey.isBlank()) {
             Logger.info("No TVDB API authorization string detected. Will not process TVDB backed Movie and TV Series libraries.");
             capabilities.remove(Capabilities.TVDB);
@@ -170,7 +171,7 @@ public class ImdbDockerImplementation extends Implementation {
                 Logger.error(e);
             }
         }));
-        
+
         if(ignore != null && !ignore.isBlank()) {
             String[] candidates = ignore.split(";");
             for(var s : candidates) {
@@ -181,7 +182,7 @@ public class ImdbDockerImplementation extends Implementation {
                 } catch(NumberFormatException e) {}
             }
         }
-        
+
         if(unlockForNewTvAgent != null && !unlockForNewTvAgent.isBlank()) {
             String[] candidates = unlockForNewTvAgent.split(";");
             for(var s : candidates) {
@@ -196,13 +197,13 @@ public class ImdbDockerImplementation extends Implementation {
         if(checkCapability(Capabilities.DISABLE_SCREEN_SCRAPE)) {
             Logger.info("Screen scraping integration has been disabled by capability: DISABLE_SCREEN_SCRAPE");
         }
-        
+
         Logger.info("Capabilities: " + capabilities.toString());
         var dbLocation = getDatabaseLocation(plexdata, overrideDatabaseLocation).toAbsolutePath().toString();
         var config = new ImdbPipelineConfiguration(apikeyTmdb, apiauthTvdb, plexdata.resolve("Metadata/Movies"), dbLocation, executeUpdatesOverPlexSqliteVersion, capabilities);
         job = new ImdbBatchJob(Main.EXECUTOR, config, plexdata, caches, capabilities);
     }
-    
+
     private static Path getDatabaseLocation(Path plexdata, String env) {
         if(env == null || env.isBlank())
             return plexdata.resolve("Plug-in Support/Databases/com.plexapp.plugins.library.db");
@@ -215,7 +216,7 @@ public class ImdbDockerImplementation extends Implementation {
         private final ExecutorService service;
         private final Map<String, KeyValueStore> caches;
         private final EnumSet<Capabilities> capabilities;
-        
+
         public ImdbBatchJob(ExecutorService service, ImdbPipelineConfiguration config, Path plexdata, Map<String, KeyValueStore> caches, EnumSet<Capabilities> capabilities) {
             this.service = service;
             this.config = config;
@@ -231,25 +232,25 @@ public class ImdbDockerImplementation extends Implementation {
             KeyValueStore.expiredCheck(30, caches.get("tmdb-blacklist"));
             KeyValueStore.expiredCheck(30, caches.get("tvdb-movie-blacklist"));
             KeyValueStore.expiredCheck(3, caches.get("tvdb-legacy-mapping"));
-            
+
             List<Library> libraries = new ArrayList<>();
             ImdbLibraryMetadata metadata = null;
-            
+
             try(var connection = new SqliteDatabaseProvider(config.dbLocation)) {
                 var support = new DatabaseSupport(connection);
                 if(!capabilities.contains(Capabilities.NO_MOVIE))
                     libraries.addAll(support.requestMovieLibraries(capabilities));
                 if(!capabilities.contains(Capabilities.NO_TV))
                     libraries.addAll(support.requestSeriesLibraries(capabilities));
-                
+
                 if(libraries.isEmpty()) {
                     Logger.error("FATAL ERROR :: NO LIBRARIES EXIST IN DATABASE. EXITING NOW.");
                     System.exit(-1);
                 }
-                
+
                 Logger.info("LIBRARIES => PRE LIBRARY FILTERING");
                 libraries.forEach(l -> Logger.info("Found library [{}] {} (ID={}) with agent: {} and {} item(s).", l.type, l.name, l.id, l.agent, l.items));
-                
+
                 libraries.removeIf(l -> IGNORE_LIBRARIES.contains(l.id));
                 libraries.removeIf(l -> {
                     if(!l.agent.equals("tv.plex.agents.series"))
@@ -260,11 +261,11 @@ public class ImdbDockerImplementation extends Implementation {
                     }
                     return false;
                 });
-                
+
                 Logger.info("LIBRARIES => POST LIBRARY FILTERING");
                 libraries.forEach(l -> Logger.info("Will process library {} (ID={}) with agent: {} and {} item(s).", l.name, l.id, l.agent, l.items));
                 metadata = ImdbLibraryMetadata.fetchAll(libraries, new ImdbDatabaseSupport(connection, caches.get("new-agent-mapping"), config), config, this.capabilities);
-                
+
             } catch(Exception e) {
                 Logger.error(e.getClass().getSimpleName() + " exception encountered...");
                 Logger.error("Please contact the maintainer of the application with the stacktrace below if you think this is unwanted behavior.");
@@ -274,16 +275,20 @@ public class ImdbDockerImplementation extends Implementation {
                 Logger.error("The application will terminate now.");
                 System.exit(-1);
             }
-            
+
             var sorted = new ArrayList<>(IGNORE_LIBRARIES);
             Collections.sort(sorted);
             Logger.info("Library IDs on ignore list: {}", sorted);
-            
+
             if(libraries.isEmpty()) {
+                if(checkCapability(Capabilities.ON_DEMAND)) {
+                    Logger.info("No libraries to process. ON_DEMAND configured. Exiting now!");
+                    System.exit(0);
+                }
                 Logger.info("No libraries found. Sleeping until next invocation...");
                 return;
             }
-            
+
             try(var scraper = new ImdbScraper()) {
                 ImdbRatingDatasetFactory.requestSet();
                 var jobs = new ArrayDeque<ImdbJob>();
@@ -303,7 +308,7 @@ public class ImdbDockerImplementation extends Implementation {
                     }
                     if(result.code == StatusCode.API_ERROR) {
                         Logger.error(result.userDefinedMessage);
-                        Logger.error("Original message: {}", result.exception.getMessage());
+                        Logger.error("Original message: {}", Redact.text(result.exception.getMessage()));
                         Logger.info("Aborting queue due to failing to fetch data from a called API. Will wait until next invocation.");
                         return;
                     }
@@ -333,12 +338,12 @@ public class ImdbDockerImplementation extends Implementation {
                 Logger.error("The application will terminate now.");
                 System.exit(-1);
             }
-            
+
             if(checkCapability(Capabilities.ON_DEMAND)) {
                 Logger.info("ON_DEMAND configured. Exiting after running once now!");
                 System.exit(0);
             }
-            
+
         }
     }
 

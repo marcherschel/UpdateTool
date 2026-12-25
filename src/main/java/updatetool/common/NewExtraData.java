@@ -14,7 +14,7 @@ public class NewExtraData extends ExtraData {
             }
         }
     }
-    
+
     @Override
     public String export() {
         if(mapping.isEmpty())

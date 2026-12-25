@@ -1,0 +1,573 @@
+{
+ "fixture": "mixed",
+ "items": [
+  {
+   "id": 12,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0043265",
+   "field": "audience_rating"
+  },
+  {
+   "id": 16,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0049291",
+   "field": "audience_rating"
+  },
+  {
+   "id": 59,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt2980210",
+   "field": "audience_rating"
+  },
+  {
+   "id": 62,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0087800",
+   "field": "audience_rating"
+  },
+  {
+   "id": 82,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0071562",
+   "field": "audience_rating"
+  },
+  {
+   "id": 123,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0266915",
+   "field": "audience_rating"
+  },
+  {
+   "id": 127,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0069768",
+   "field": "audience_rating"
+  },
+  {
+   "id": 128,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0065462",
+   "field": "audience_rating"
+  },
+  {
+   "id": 134,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt1318514",
+   "field": "audience_rating"
+  },
+  {
+   "id": 135,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0449088",
+   "field": "audience_rating"
+  },
+  {
+   "id": 143,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0120912",
+   "field": "audience_rating"
+  },
+  {
+   "id": 182,
+   "kind": "movie",
+   "section": 3,
+   "path": "imdb-tag",
+   "imdb": "tt0295297",
+   "field": "audience_rating"
+  },
+  {
+   "id": 184,
+   "kind": "movie",
+   "section": 3,
+   "path": "tmdb-only",
+   "imdb": "tt1201607",
+   "field": "audience_rating"
+  },
+  {
+   "id": 197,
+   "kind": "movie",
+   "section": 3,
+   "path": "tmdb-only",
+   "imdb": "tt0107952",
+   "field": "audience_rating"
+  },
+  {
+   "id": 219,
+   "kind": "movie",
+   "section": 3,
+   "path": "tmdb-only",
+   "imdb": "tt0396555",
+   "field": "audience_rating"
+  },
+  {
+   "id": 245,
+   "kind": "movie",
+   "section": 3,
+   "path": "tmdb-only",
+   "imdb": "tt0120917",
+   "field": "audience_rating"
+  },
+  {
+   "id": 256,
+   "kind": "movie",
+   "section": 3,
+   "path": "tmdb-only",
+   "imdb": "tt0076363",
+   "field": "audience_rating"
+  },
+  {
+   "id": 270,
+   "kind": "movie",
+   "section": 101,
+   "path": "legacy-tmdb",
+   "imdb": "tt1449283",
+   "field": "rating"
+  },
+  {
+   "id": 273,
+   "kind": "movie",
+   "section": 101,
+   "path": "legacy-tmdb",
+   "imdb": "tt0070355",
+   "field": "rating"
+  },
+  {
+   "id": 302,
+   "kind": "movie",
+   "section": 101,
+   "path": "legacy-tmdb",
+   "imdb": "tt0047296",
+   "field": "rating"
+  },
+  {
+   "id": 325,
+   "kind": "movie",
+   "section": 101,
+   "path": "legacy-tmdb",
+   "imdb": "tt1194173",
+   "field": "rating"
+  },
+  {
+   "id": 22509,
+   "kind": "movie",
+   "section": 3,
+   "path": "tmdb-unknown",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 27788,
+   "kind": "movie",
+   "section": 3,
+   "path": "tvdb-only",
+   "imdb": "tt0137523",
+   "field": "audience_rating"
+  },
+  {
+   "id": 39153,
+   "kind": "show",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt6510950",
+   "field": "audience_rating"
+  },
+  {
+   "id": 39154,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 39155,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt6736424",
+   "field": "audience_rating"
+  },
+  {
+   "id": 39156,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt6772756",
+   "field": "audience_rating"
+  },
+  {
+   "id": 39157,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt6772758",
+   "field": "audience_rating"
+  },
+  {
+   "id": 42581,
+   "kind": "show",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt3121722",
+   "field": "audience_rating"
+  },
+  {
+   "id": 42632,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 42633,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 42634,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 42635,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 44704,
+   "kind": "movie",
+   "section": 3,
+   "path": "tvdb-only",
+   "imdb": "tt0107290",
+   "field": "audience_rating"
+  },
+  {
+   "id": 46345,
+   "kind": "show",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": "tt2861424",
+   "field": "rating"
+  },
+  {
+   "id": 46357,
+   "kind": "season",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 46358,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": "tt4462494",
+   "field": "rating"
+  },
+  {
+   "id": 46359,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": "tt4832254",
+   "field": "rating"
+  },
+  {
+   "id": 46360,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": "tt4832260",
+   "field": "rating"
+  },
+  {
+   "id": 46368,
+   "kind": "season",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 46369,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": "tt2169080",
+   "field": "rating"
+  },
+  {
+   "id": 46370,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": "tt3333824",
+   "field": "rating"
+  },
+  {
+   "id": 46371,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb",
+   "imdb": "tt3333828",
+   "field": "rating"
+  },
+  {
+   "id": 48778,
+   "kind": "movie",
+   "section": 3,
+   "path": "tvdb-only",
+   "imdb": "tt0364725",
+   "field": "audience_rating"
+  },
+  {
+   "id": 48793,
+   "kind": "movie",
+   "section": 3,
+   "path": "tvdb-only",
+   "imdb": "tt0322259",
+   "field": "audience_rating"
+  },
+  {
+   "id": 60619,
+   "kind": "show",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": "tt0062539",
+   "field": "audience_rating"
+  },
+  {
+   "id": 60620,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 60621,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": "tt0505321",
+   "field": "audience_rating"
+  },
+  {
+   "id": 60622,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": "tt0505304",
+   "field": "audience_rating"
+  },
+  {
+   "id": 60623,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": "tt0505294",
+   "field": "audience_rating"
+  },
+  {
+   "id": 60647,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 60648,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": "tt0505312",
+   "field": "audience_rating"
+  },
+  {
+   "id": 60649,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": "tt0505310",
+   "field": "audience_rating"
+  },
+  {
+   "id": 60650,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tvdb",
+   "imdb": "tt0505337",
+   "field": "audience_rating"
+  },
+  {
+   "id": 69274,
+   "kind": "show",
+   "section": 6,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 69275,
+   "kind": "season",
+   "section": 6,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 69276,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 69277,
+   "kind": "episode",
+   "section": 6,
+   "path": "legacy-tvdb-unknown",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 75615,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 75616,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt8763594",
+   "field": "audience_rating"
+  },
+  {
+   "id": 75617,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt10524390",
+   "field": "audience_rating"
+  },
+  {
+   "id": 75618,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt10524394",
+   "field": "audience_rating"
+  },
+  {
+   "id": 79301,
+   "kind": "show",
+   "section": 102,
+   "path": "legacy-tmdb-tv",
+   "imdb": "tt1520211",
+   "field": "rating"
+  },
+  {
+   "id": 79302,
+   "kind": "season",
+   "section": 102,
+   "path": "legacy-tmdb-tv",
+   "imdb": null,
+   "field": "rating"
+  },
+  {
+   "id": 79303,
+   "kind": "episode",
+   "section": 102,
+   "path": "legacy-tmdb-tv",
+   "imdb": "tt9728352",
+   "field": "rating"
+  },
+  {
+   "id": 79304,
+   "kind": "episode",
+   "section": 102,
+   "path": "legacy-tmdb-tv",
+   "imdb": "tt9729150",
+   "field": "rating"
+  },
+  {
+   "id": 79305,
+   "kind": "episode",
+   "section": 102,
+   "path": "legacy-tmdb-tv",
+   "imdb": "tt9729152",
+   "field": "rating"
+  },
+  {
+   "id": 80407,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 80410,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": "tt3124362",
+   "field": "audience_rating"
+  },
+  {
+   "id": 80411,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 80412,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent",
+   "imdb": null,
+   "field": "audience_rating"
+  }
+ ]
+}

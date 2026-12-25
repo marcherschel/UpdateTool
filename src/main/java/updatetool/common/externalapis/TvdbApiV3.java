@@ -20,6 +20,7 @@ import net.minidev.json.JSONArray;
 import updatetool.common.DatabaseSupport.LibraryType;
 import updatetool.common.HttpRunner;
 import updatetool.common.KeyValueStore;
+import updatetool.common.Redact;
 import updatetool.common.Utility;
 import updatetool.common.HttpRunner.Converter;
 import updatetool.common.HttpRunner.Handler;
@@ -41,15 +42,15 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
     private class UnmarshalTvdb {
         public final String Error = null;
         private final Object data = null;
-        
+
         private boolean isSeries() {
             return data instanceof LinkedTreeMap;
         }
-        
+
         private boolean isEpisode() {
             return data instanceof ArrayList;
         }
-        
+
         @SuppressWarnings("rawtypes")
         private String getImdbId() {
             if(data == null) return null;
@@ -58,13 +59,13 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
             return null;
         }
     }
-    
+
     private class Token { String token; };
-    
+
     @SuppressFBWarnings("DM_EXIT")
     public TvdbApiV3(String key, KeyValueStore cache, KeyValueStore blacklist, KeyValueStore cacheMovie, KeyValueStore blacklistMovie) throws ApiCallFailedException {
-        Logger.info("Testing TVDB API (v3) authorization apikey: {}", key);
-        
+        Logger.info("Testing TVDB API (v3) authorization apikey: {}", Redact.secret(key));
+
         try {
             authToken = "Bearer " + auth(key);
         } catch(ApiCallFailedException e) {
@@ -72,26 +73,26 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
             Logger.error("Legacy (v3) keys available under: https://thetvdb.com/");
             System.exit(-1);
         }
-        
+
         Logger.info("Test passed. API Key is valid.");
         this.cache = cache;
         this.blacklist = blacklist;
         this.blacklistMovie = blacklistMovie;
         this.cacheMovie = cacheMovie;
-        
+
         Converter<String, UnmarshalTvdb> converter = resp -> {
             return Objects.requireNonNull(gson.fromJson(resp.body(), UnmarshalTvdb.class));
         };
-        
+
         Handler<String, UnmarshalTvdb, ImdbMetadataResult> handler = (resp, res, payload) -> {
             if(res.Error != null) {
                 Logger.error("TVDB item (v3) {} with id {} reported error: {}", payload.title, payload.extractedId, res.Error);
                 blacklist.cache(payload.extractedId, "");
                 return RunnerResult.ofSuccess(res);
             }
-            
+
             String imdbId = res.getImdbId();
-            
+
             if(imdbId != null && !imdbId.isBlank()) {
                 cache.cache(payload.extractedId, imdbId);
                 payload.imdbId = imdbId;
@@ -100,17 +101,17 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
                 blacklist.cache(payload.extractedId, "");
                 Logger.warn("TVDB item (v3) {} with id {} does not have an IMDB id associated.", payload.title, payload.extractedId);
             }
-            
+
             return RunnerResult.ofSuccess(res);
         };
-        
+
         Handler<String, UnmarshalTvdb, ImdbMetadataResult> handler404 = (resp, res, payload) -> {
             blacklist.cache(payload.extractedId, "");
             return RunnerResult.ofSuccess(res);
         };
-        
+
         Converter<String, String> converterMovie = resp -> null;
-        
+
         Handler<String, String, ImdbMetadataResult> handlerMovie = (resp, res, payload) -> {
             var doc = CTX.parse(resp.body());
             String error = doc.read("$.Error");
@@ -119,14 +120,14 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
                 blacklistMovie.cache(payload.extractedId, "");
                 return RunnerResult.ofSuccess(res);
             }
-            
+
             String imdbId;
             try {
                 imdbId = (String) ((JSONArray) doc.read("$..remoteids[?(@.source_id == 2)].id")).get(0);
             } catch(Exception e) {
                 return RunnerResult.ofSuccess(res);
             }
-            
+
             if(imdbId != null && !imdbId.isBlank()) {
                 cacheMovie.cache(payload.extractedId, imdbId);
                 payload.imdbId = imdbId;
@@ -135,15 +136,15 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
                 blacklistMovie.cache(payload.extractedId, "");
                 Logger.warn("TVDB movie item (v3) {} with id {} does not have an IMDB id associated.", payload.title, payload.extractedId);
             }
-            
+
             return RunnerResult.ofSuccess(res);
         };
-        
+
         Handler<String, String, ImdbMetadataResult> handler404m = (resp, res, payload) -> {
             blacklistMovie.cache(payload.extractedId, "");
             return RunnerResult.ofSuccess(res);
         };
-        
+
         this.runner = new HttpRunner<>(converter, HttpCodeHandler.of(Map.of(200, handler, 404, handler404)) ,"TVDB API v3", 3);
         this.runnerMovie = new HttpRunner<>(converterMovie, HttpCodeHandler.of(Map.of(200, handlerMovie, 404, handler404m)), "TVDB API v3 (Movie)", 3);
     }
@@ -159,7 +160,7 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
                 Logger.error("TVDB authorization failed with code {}", response.statusCode());
                 Logger.error("This could be due to the TVDB API having issues at the moment or your credentials being wrong.");
                 Logger.error("This is the received response:");
-                Logger.error(response.body());
+                Logger.error(Redact.text(response.body()));
                 Logger.error("===================================================");
                 throw new ApiCallFailedException("TVDB API authorization failed.");
             }
@@ -168,7 +169,7 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private HttpResponse<String> movieImdbId(String tvdbId) {
         try {
             return send(HttpRequest.newBuilder(new URI(String.format("%s/movies/%s", BASE_URL, tvdbId)))
@@ -179,7 +180,7 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private HttpResponse<String> seriesImdbId(String tvdbId) {
         try {
             return send(HttpRequest.newBuilder(new URI(String.format("%s/series/%s", BASE_URL, tvdbId)))
@@ -190,7 +191,7 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private HttpResponse<String> episodeImdbId(String[] parts) {
         try {
             return send(HttpRequest.newBuilder(new URI(String.format("%s/series/%s/episodes/query?airedSeason=%s&airedEpisode=%s", BASE_URL, parts[0], parts[1], parts[2])))
@@ -201,7 +202,7 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
             throw Utility.rethrow(e);
         }
     }
-    
+
     private int categorize(String tvdbId) {
         if(ImdbUtility.TVDB_TMDB_EPISODE.matcher(tvdbId).find())
             return 2;
@@ -216,45 +217,45 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
     public void resolveImdbIdForItem(ImdbMetadataResult result) {
         if(result.type == LibraryType.MOVIE) {
             result.extractedId = ImdbUtility.extractId(ImdbUtility.TVDB_TMDB_SERIES, result.guid);
-            
+
             if(result.extractedId == null) {
                 Logger.error("Item: {} is detected as TVDB Movie (v3) but has no id. (guid={})", result.title, result.guid);
                 return;
             }
-            
+
             var lookup = cacheMovie.lookup(result.extractedId);
             if(lookup != null) {
                 result.imdbId = lookup;
                 result.resolved = true;
                 return;
             }
-            
+
             if(blacklistMovie.lookup(result.extractedId) != null) {
                 return;
             }
-            
+
             runnerMovie.run(() -> movieImdbId(result.extractedId), result);
         } else {
             result.extractedId = ImdbUtility.extractId(ImdbUtility.TVDB_TMDB_SERIES_MATCHING, result.guid);
-            
+
             if(result.extractedId == null) {
                 Logger.error("Item: {} is detected as TVDB (v3) but has no id. (guid={})", result.title, result.guid);
                 return;
             }
-            
+
             var lookup = cache.lookup(result.extractedId);
             if(lookup != null) {
                 result.imdbId = lookup;
                 result.resolved = true;
                 return;
             }
-            
+
             if(blacklist.lookup(result.extractedId) != null) {
                 return;
             }
-            
+
             String[] parts = result.extractedId.split("/");
-            
+
             switch(categorize(result.extractedId)) {
                 case 0:
                     runner.run(() -> seriesImdbId(parts[0]), result);

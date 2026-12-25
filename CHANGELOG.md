@@ -1,8 +1,18 @@
+## Unreleased (UpdateTool 3.0.0, GUI 2.0.0)
+- upgraded UpdateTool and the GUI to Java 25 LTS (Gradle 9, JavaFX 25); bare metal users need Java 25+
+- API keys, TVDB PINs and tokens are never written to the logs anymore (also not through `DUMP_ENV_VARS_ON_STARTUP` or logged HTTP responses)
+- fixed TV shows and episodes of libraries using the legacy TMDB agent only getting their rating on the second run
+- GUI: standalone downloads for Windows, macOS (Intel + Apple silicon) and Linux (x64 + ARM) that bring their own Java runtime; the Java path setting is gone, the GUI runs UpdateTool with the runtime it runs on and shows it
+- GUI: downloaded UpdateTool jars are checked against the release's `SHA256SUMS`; fixed an empty capability being passed when none was set and the GUI version comparison
+- the docker image builds UpdateTool from source, runs on `eclipse-temurin:25-jre` and is published for `linux/amd64` and `linux/arm64` with SBOM, provenance attestation and cosign signature
+- releases (jar, docker image, GUI) are built, tested end-to-end, attested and published by GitHub Actions
+- removed the unraid installer (it shipped Java 17 and could no longer run UpdateTool) - run the docker image on unraid instead
+
 ## 2.0.0
 - upgraded build system & codebase to Java 21 LTS in order to realize long term support of this tool
   - Java 11 LTS is no longer supported - 21 will be supported for the next 2 1/2 years and upgrading to 25 LTS will be really simple now
   - because of this changing the runtime requirements for bare metal users I'm bumping a major release here
-- fixed OutOfMemory issues regarding IMDB data sets for users with low memory systems (i.e. <= 256Mi) [[135](https://github.com/mynttt/UpdateTool/issues/135)]
+- fixed OutOfMemory issues regarding IMDB data sets for users with low memory systems (i.e. <= 256Mi) [[135](https://github.com/marcherschel/UpdateTool/issues/135)]
 - added capabilities `IGNORE_TV_SHOW_EPISODES` and `DUMP_ENV_VARS_ON_STARTUP` for configuration
 - added better output for unknown items; instead of only name + guid it now outputs the item id + library id so you can investigate the item in the database yourself
 
@@ -11,7 +21,7 @@ For GUI users nothing should change besides that you will need to upgrade to Jav
 
 **Shoutouts 🎉**
 
-Thanks a lot to [@ShrinkWrapper](https://github.com/mynttt/UpdateTool/issues/135#issuecomment-3385609463) for investigating the out of memory issues some users faced - without their help this fix would not have been possible that quickly!
+Thanks a lot to [@ShrinkWrapper](https://github.com/marcherschel/UpdateTool/issues/135#issuecomment-3385609463) for investigating the out of memory issues some users faced - without their help this fix would not have been possible that quickly!
 
 ## 1.9.2
 - Log message improvement for items with no external Id's associated that makes fixing the match easier by giving the full context: `No external id associated with guid plex://episode/5d9c14e2e98e47001eba13c9 (..EPISODE_NAME.. <- ..SEASON_NAME.. <- ..SHOW_NAME..). Unable to process...`
