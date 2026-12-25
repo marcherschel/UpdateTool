@@ -36,5 +36,7 @@ kill "$pid" 2>/dev/null
 cat smoke-test.log
 
 if [ "$alive" = false ]; then echo "The GUI exited early."; exit 1; fi
-if grep -q "Exception" smoke-test.log; then echo "The GUI logged an exception."; exit 1; fi
+# A crash leaves a stack trace. Handled problems such as GitHub being briefly unavailable are logged
+# as one-line warnings and are fine: the GUI has to cope with them.
+if grep -qE '^(Exception in thread|[[:space:]]+at [a-zA-Z]|Caused by: )' smoke-test.log; then echo "The GUI logged an uncaught exception."; exit 1; fi
 echo "The standalone GUI started, kept running and its runtime runs UpdateTool."
