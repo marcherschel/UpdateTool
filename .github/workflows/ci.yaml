@@ -4,7 +4,7 @@ name: ci
 # The release workflows call this (workflow_call) before they publish anything.
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -207,7 +207,7 @@ jobs:
             e2e/out/*/config/*.log
           retention-days: 7
 
-  # One check to require on master, whatever the scenario matrix contains.
+  # One check to require on main, whatever the scenario matrix contains.
   ci-ok:
     name: ci ok
     if: always()

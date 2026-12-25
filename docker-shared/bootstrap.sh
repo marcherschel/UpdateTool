@@ -1,6 +1,6 @@
 #!/bin/bash
 
-VERSION_URL=https://raw.githubusercontent.com/marcherschel/UpdateTool/master/VERSION
+VERSION_URL=https://raw.githubusercontent.com/marcherschel/UpdateTool/main/VERSION
 
 if [ ! -f VERSION ]; then
     echo "@@ CRITICAL !!! - NO VERSION FILE FOUND WITHIN IMAGE !!! @@"

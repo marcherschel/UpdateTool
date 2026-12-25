@@ -40,7 +40,7 @@ jobs:
 
       # Renovate merges at most a couple of green PRs per run. Hand every open Renovate PR to
       # GitHub auto-merge instead: GitHub merges each one as soon as the required checks of
-      # master pass. A PR with failing checks keeps waiting until a fix turns it green.
+      # main pass. A PR with failing checks keeps waiting until a fix turns it green.
       - name: GitHub auto-merge for all Renovate PRs
         if: ${{ !cancelled() }}
         env:

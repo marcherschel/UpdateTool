@@ -71,7 +71,7 @@ public class App extends Application {
     private static final ExecutorService WATCH = Executors.newSingleThreadExecutor(r -> { var t = new Thread(r); t.setDaemon(true); return t; });
     private static final ExecutorService SERVICE = Executors.newSingleThreadExecutor(r -> { var t = new Thread(r); t.setDaemon(true); return t; });
     private static final String REPOSITORY = "marcherschel/UpdateTool";
-    private static final String VERSION = "https://raw.githubusercontent.com/" + REPOSITORY + "/master/VERSION";
+    private static final String VERSION = "https://raw.githubusercontent.com/" + REPOSITORY + "/main/VERSION";
     private static final String JAR = "https://github.com/" + REPOSITORY + "/releases/download/%s/UpdateTool-%s.jar";
     private static final String CHECKSUMS = "https://github.com/" + REPOSITORY + "/releases/download/%s/SHA256SUMS";
     /** UpdateTool and this GUI need this Java feature release or newer. */
@@ -108,7 +108,7 @@ public class App extends Application {
     }
 
     private void checkGuiVersion() {
-        var version = "https://raw.githubusercontent.com/" + REPOSITORY + "/master/updatetool-gui/VERSION";
+        var version = "https://raw.githubusercontent.com/" + REPOSITORY + "/main/updatetool-gui/VERSION";
         var path = APPLICATION_CONFIG.resolve("v_gui_tmp");
         try {
             download(version, path);
