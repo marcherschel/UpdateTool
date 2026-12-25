@@ -1,5 +1,7 @@
 ## Unreleased
 - added `MIN_VOTES` to only use IMDB ratings with a minimum number of votes, for all libraries or per library [[118](https://github.com/marcherschel/UpdateTool/issues/118)]
+- the IMDB entry of Plex's ratings list (shown by Plex Web 4.160+ next to Rotten Tomatoes and TMDB) now gets the same IMDB rating; it kept Plex's own, older value before
+- added the `IMDB_RATINGS_ONLY` capability to remove the other entries (Rotten Tomatoes, TMDB) from that list, so Plex Web only shows the IMDB rating [[139](https://github.com/marcherschel/UpdateTool/issues/139)]
 - fixed `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS=false` permanently deleting Plex's `metadata_items` search triggers since 1.5.7: new items were missing from search and the full text index reported `database disk image is malformed`. The triggers are now dropped and restored in the same transaction as the update [[101](https://github.com/marcherschel/UpdateTool/issues/101)]
 - README: which setups can corrupt the Plex database (Plex on macOS/Windows with UpdateTool in Docker, mixed Unraid paths, network shares) and why [[101](https://github.com/marcherschel/UpdateTool/issues/101)]
 

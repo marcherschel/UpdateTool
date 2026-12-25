@@ -62,6 +62,10 @@ public class ImdbDatabaseSupport {
           public boolean resolved;
           public LibraryType type;
           public NewAgentSeriesType seriesType;
+          /** Plex's ratings list (see PlexRatingsList): the IMDb entry's taggings id and value, and whether other sources are listed. */
+          public Integer imdbRatingTaggingId;
+          public String imdbRatingTagValue;
+          public boolean otherRatingTags;
 
           public ImdbMetadataResult() {};
 
@@ -108,7 +112,8 @@ public class ImdbDatabaseSupport {
             return "ImdbMetadataResult [imdbId=" + imdbId + ", extractedId=" + extractedId + ", title=" + title
                     + ", hash=" + hash + ", id=" + id + ", libraryId=" + libraryId + ", index=" + index + ", extraData="
                     + extraData + ", guid=" + guid + ", rating=" + rating + ", audienceRating=" + audienceRating
-                    + ", resolved=" + resolved + ", type=" + type + ", seriesType=" + seriesType + "]";
+                    + ", resolved=" + resolved + ", type=" + type + ", seriesType=" + seriesType
+                    + ", imdbRatingTaggingId=" + imdbRatingTaggingId + ", imdbRatingTagValue=" + imdbRatingTagValue + ", otherRatingTags=" + otherRatingTags + "]";
         }
       }
 
@@ -196,18 +201,18 @@ public class ImdbDatabaseSupport {
 
     public RequestedImdbMetadata requestEntries(long libraryId, LibraryType type) {
         // media_item_count >= 1: items with multiple versions (e.g. a 1080p and a 4K file) have a count of 2+ and must be rated too
-        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count >= 1 AND library_section_id = " + libraryId, type);
+        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count >= 1 AND library_section_id = " + libraryId, libraryId, type);
     }
 
     public RequestedImdbMetadata requestTvSeriesRoot(long libraryId) {
-        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count = 0 AND parent_id IS NULL AND library_section_id = " + libraryId, LibraryType.SERIES);
+        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count = 0 AND parent_id IS NULL AND library_section_id = " + libraryId, libraryId, LibraryType.SERIES);
     }
 
     public RequestedImdbMetadata requestTvSeasonRoot(long libraryId) {
-        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count = 0 AND parent_id NOT NULL AND library_section_id = " + libraryId, LibraryType.SERIES);
+        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count = 0 AND parent_id NOT NULL AND library_section_id = " + libraryId, libraryId, LibraryType.SERIES);
     }
 
-    private RequestedImdbMetadata requestMetadata(String query, LibraryType type) {
+    private RequestedImdbMetadata requestMetadata(String query, long libraryId, LibraryType type) {
         boolean persistMapping = false;
 
         try(var handle = provider.queryFor(query)){
@@ -223,9 +228,30 @@ public class ImdbDatabaseSupport {
 
             if(persistMapping) { newAgentMapping.dump(); }
 
+            readRatingsList(list, libraryId);
             return new RequestedImdbMetadata(list, mapping);
         } catch (SQLException e) {
             throw Utility.rethrow(e);
+        }
+    }
+
+    private void readRatingsList(List<ImdbMetadataResult> list, long libraryId) throws SQLException {
+        Map<Integer, ImdbMetadataResult> byId = new HashMap<>();
+        list.forEach(m -> byId.put(m.id, m));
+
+        try(var handle = provider.queryFor("SELECT tg.id, tg.metadata_item_id, t.tag, tg.text FROM taggings tg JOIN tags t ON t.id = tg.tag_id JOIN metadata_items mi ON mi.id = tg.metadata_item_id"
+                + " WHERE t.tag_type = " + PlexRatingsList.TAG_TYPE + " AND mi.library_section_id = " + libraryId + " ORDER BY tg.id")) {
+            while(handle.result().next()) {
+                var m = byId.get(handle.result().getInt(2));
+                if(m == null)
+                    continue;
+                if(PlexRatingsList.IMDB.equalsIgnoreCase(handle.result().getString(3)) && m.imdbRatingTaggingId == null) {
+                    m.imdbRatingTaggingId = handle.result().getInt(1);
+                    m.imdbRatingTagValue = handle.result().getString(4);
+                } else {
+                    m.otherRatingTags = true;
+                }
+            }
         }
     }
 
@@ -322,7 +348,8 @@ public class ImdbDatabaseSupport {
                     }
 
                     return isNewAgent ? String.format(
-                            "UPDATE metadata_items SET audience_rating = %s, extra_data = '%s', rating = NULL WHERE id = %s;%n", d, sanitize(item.extraData), item.id) : String.format(
+                            "UPDATE metadata_items SET audience_rating = %s, extra_data = '%s', rating = NULL WHERE id = %s;%n", d, sanitize(item.extraData), item.id)
+                            + PlexRatingsList.statements(item, d) : String.format(
                             "UPDATE metadata_items SET rating = %s, extra_data = '%s' WHERE id = %s;%n", d, sanitize(item.extraData), item.id);
                 }
                 last = true;
@@ -444,6 +471,21 @@ public class ImdbDatabaseSupport {
                 for(int c : records) {
                     if (c == Statement.EXECUTE_FAILED) {
                         throw new SQLException("Batch Update failed: " + c + " | All: " + Arrays.toString(records));
+                    }
+                }
+
+                if(isNewAgent) {
+                    try(var ratingsList = connection.createStatement()) {
+                        for(var item : items) {
+                            Double d = item.audienceRating;
+                            if(d == null)
+                                continue;
+                            for(var sql : PlexRatingsList.statements(item, d).split("\\R")) {
+                                if(!sql.isBlank())
+                                    ratingsList.addBatch(sql);
+                            }
+                        }
+                        ratingsList.executeBatch();
                     }
                 }
             }

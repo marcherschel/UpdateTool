@@ -39,6 +39,7 @@ meta {
              | (Optional) DONT_STRIP_OTHER_RATING_PROVIDERS: Keeps other metadata providers such as Rotten Tomatoes or The Movie DB when performing update operations with the database.
              | (Optional) IGNORE_TV_SHOW_EPISODES: Do not provide IMDB metadata for TV Show episodes.
              | (Optional) DUMP_ENV_VARS_ON_STARTUP: Dump environment variables on startup for troubelshooting purposes.
+             | (Optional) IMDB_RATINGS_ONLY: Removes Rotten Tomatoes, TMDB and other non-IMDB entries from Plex's ratings list (Plex Web 4.160+).
              |
              | Parameters:
              |   - schedule = if present will schedule this task every n hour(s) : must be > 0 : default 12
