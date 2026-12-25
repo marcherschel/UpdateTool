@@ -132,7 +132,8 @@ public class App extends Application {
                 Logger.info("GUI version is up to date! (LOCAL: {}, GITHUB: {})", currentVersion, repoVersion);
             }
         } catch(Exception e) {
-            e.printStackTrace();
+            // Not being able to check for a newer GUI (offline, GitHub hiccup) must not keep the GUI from working.
+            Logger.warn("Could not check for a newer GUI version: {}", e.toString());
         } finally {
             try {
                 Files.deleteIfExists(path);
@@ -235,7 +236,17 @@ public class App extends Application {
 
         SERVICE.submit(() -> {
             runLater(() -> { if(!INSTANCE.getAutostartOnOpen().get()) { stage.toFront(); }});
-            checkVersion();
+            try {
+                checkVersion();
+            } catch(Exception e) {
+                // Offline or GitHub unavailable: keep using the UpdateTool downloaded before, if there is one.
+                Logger.warn("Could not check for or download a new UpdateTool version: {}", e.toString());
+                runLater(() -> log.appendText("Could not check for or download a new UpdateTool version (" + e.getMessage() + ").\n"));
+            }
+            if(Files.notExists(APPLICATION_CONFIG.resolve("tool.jar"))) {
+                runLater(() -> status.setText("UpdateTool could not be downloaded. Check your internet connection and restart the GUI."));
+                return false;
+            }
             runLater(() -> parent.setDisable(false));
             runLater(() -> status.setText("Tool loaded."));
             runLater(() -> {
@@ -253,11 +264,33 @@ public class App extends Application {
         });
     }
 
+    private static final int DOWNLOAD_ATTEMPTS = 3;
+
+    /** Downloads with a few retries: GitHub answers with a 5xx now and then. A missing file (404) is not retried. */
     private static void download(String url, Path target) throws IOException {
-        Logger.info("Download: {}", url);
-        URLConnection connection = URI.create(url).toURL().openConnection();
-        try(var in = connection.getInputStream()) {
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        for(int attempt = 1; ; attempt++) {
+            Logger.info("Download: {}", url);
+            try {
+                URLConnection connection = URI.create(url).toURL().openConnection();
+                connection.setConnectTimeout(10_000);
+                connection.setReadTimeout(30_000);
+                try(var in = connection.getInputStream()) {
+                    Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+                return;
+            } catch(FileNotFoundException e) {
+                throw e;
+            } catch(IOException e) {
+                if(attempt >= DOWNLOAD_ATTEMPTS)
+                    throw e;
+                Logger.warn("Download failed ({}), retrying ({}/{})...", e.getMessage(), attempt, DOWNLOAD_ATTEMPTS - 1);
+                try {
+                    Thread.sleep(2_000L * attempt);
+                } catch(InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 
