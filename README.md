@@ -298,12 +298,46 @@ java -jar UpdateTool-xxx.jar imdb-docker {schedule=5}
 
 There is also a GUI to assist users that feel uncomfortable with the CLI way of interacting with the tool. It supports Windows, macOS and Linux (x64 and ARM) and can be downloaded from the [GUI releases](https://github.com/marcherschel/UpdateTool/releases?q=GUI) (tags `gX.Y.Z`):
 
-- `UpdateTool-GUI-<platform>-X.Y.Z-standalone.zip|tar.gz` brings its own Java runtime: **no Java installation needed**. Unpack it and start `UpdateTool-GUI` (on macOS `UpdateTool-GUI.app`; it is not signed by Apple, so open it with right click -> Open the first time).
+- `UpdateTool-GUI-<platform>-X.Y.Z-standalone.zip|tar.gz` brings its own Java runtime: **no Java installation needed**. Unpack it and start `UpdateTool-GUI` (on macOS `UpdateTool-GUI.app`). The first start on macOS and Windows needs one extra step, see [Starting the unsigned standalone GUI](#starting-the-unsigned-standalone-gui).
 - `UpdateTool-GUI-<platform>-X.Y.Z.jar` runs on an installed [Java 25+ runtime](https://adoptium.net/temurin/releases?version=25).
 
 ![](https://raw.githubusercontent.com/marcherschel/UpdateTool/master/img/gui.PNG)
 
 The GUI automatically downloads and updates the used version of UpdateTool (checked against the release's `SHA256SUMS`) and runs it with the same Java runtime the GUI runs on, which it shows at the bottom. You are only required to set the path to the Plex Media Server data folder. If you want to enable TMDB/TVDB resolvement simply tick the boxes and supply the API keys via the text fields. To start and stop the tool use the respective buttons.
+
+#### Starting the unsigned standalone GUI
+
+The standalone apps are **not signed** with an Apple Developer ID or a Windows code signing certificate, and they won't be in the future. Both cost money every year and come with a verification process that doesn't fit a free hobby project. Instead, every release is built in the open by GitHub Actions and comes with build provenance and checksums, so you can check that a download is exactly what CI built (see [Verifying a release](#verifying-a-release)):
+
+```sh
+gh attestation verify UpdateTool-GUI-mac-aarch64-X.Y.Z-standalone.zip --repo marcherschel/UpdateTool
+```
+
+Because the apps are unsigned, macOS and Windows warn you the first time you start one. Once you allow it, it starts normally from then on.
+
+**macOS** ("UpdateTool-GUI" can't be opened / Apple could not verify it is free of malware):
+
+1. Unpack the zip and start `UpdateTool-GUI.app` once. macOS blocks it; close the dialog.
+2. Open **System Settings -> Privacy & Security**, scroll down to the message about `UpdateTool-GUI` and click **Open Anyway**, then confirm with your password.
+
+Or in Terminal, remove the quarantine flag macOS puts on downloaded files:
+
+```sh
+xattr -dr com.apple.quarantine /path/to/UpdateTool-GUI.app
+```
+
+On macOS 14 and older, right click the app -> **Open** -> **Open** works as well.
+
+**Windows** ("Windows protected your PC", Microsoft Defender SmartScreen):
+
+1. Unpack the zip and start `UpdateTool-GUI.exe`.
+2. Click **More info**, then **Run anyway**.
+
+If Windows blocks files inside the unpacked folder, right click the downloaded zip -> **Properties** -> tick **Unblock** -> **OK** before you unpack it.
+
+**Linux** needs no extra step: unpack the tar.gz and start `UpdateTool-GUI/bin/UpdateTool-GUI`.
+
+The plain `UpdateTool-GUI-<platform>-X.Y.Z.jar` files are not affected by this, but need an installed Java 25+.
 
 # Releases
 
