@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -424,7 +425,7 @@ public class ImdbDatabaseSupport {
         }
     }
 
-    @SuppressFBWarnings({"DM_EXIT", "REC_CATCH_EXCEPTION", "DE_MIGHT_IGNORE"})
+    @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     private void internalBatchUpdate(List<ImdbMetadataResult> items, boolean isNewAgent) {
 
         if(config.executeUpdatesOverPlexSqliteBinary()) {
@@ -432,44 +433,25 @@ public class ImdbDatabaseSupport {
             return;
         }
 
-        boolean success = true;
-        boolean mitigationIcuNeeded, mitigationIcuTriggersDisabled = false;
-        List<AutoCloseable> close = new ArrayList<>();
-        Map<String, String> disabledTriggers = new LinkedHashMap<>();
-
-        try {
-
-            // Mitigation
-            var mitigationIcu = provider.connection.createStatement();
-            close.add(mitigationIcu);
-            var rs = mitigationIcu.executeQuery("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE \"%ON metadata_items%\";");
-            Map<String, String> storedSql = new HashMap<>();
-            while(rs.next()) {
-                storedSql.put(rs.getString(1), rs.getString(2));
-            }
-            rs.close();
-
-            mitigationIcuNeeded = storedSql.size() > 0;
-            Logger.info("PlexDB ICU Mitigation enabled: {}", mitigationIcuNeeded);
-
-            if(mitigationIcuNeeded) {
-                Logger.info("=== DATABASE CORRUPTION MITIGATION ===");
-                Logger.info("Disabling the following metadata_items triggers temporarily:");
-
-                for(var s : storedSql.entrySet()) {
-                    Logger.info("{} => {}", s.getKey(), s.getValue());
-                    var stmt = provider.connection.createStatement();
-                    close.add(stmt);
-                    stmt.executeUpdate(String.format("DROP TRIGGER %s;", s.getKey()));
-                    disabledTriggers.put(s.getKey(), s.getValue());
-                    Logger.info("Disabled Trigger: {}", s.getKey());
+        // The metadata_items triggers keep Plex's ICU full text indexes in sync, and the JDBC driver has no ICU:
+        // they are dropped for the update and created again in the SAME transaction. Plex never sees the database
+        // without them, and a failed update rolls back to the triggers it had.
+        Connection connection = provider.connection;
+        try(var stmt = connection.createStatement()) {
+            Map<String, String> triggers = new LinkedHashMap<>();
+            try(var rs = stmt.executeQuery("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE \"%ON metadata_items%\";")) {
+                while(rs.next()) {
+                    triggers.put(rs.getString(1), rs.getString(2));
                 }
-
-                mitigationIcuTriggersDisabled = true;
-                Logger.info("=== ALL metadata_items TRIGGERS DISABLED :: PROCEED UPDATE ===");
             }
 
-            try(var s = provider.connection.prepareStatement(isNewAgent ? "UPDATE metadata_items SET audience_rating = ?, extra_data = ?, rating = NULL WHERE id = ?"
+            Logger.info("PlexDB ICU Mitigation enabled: {}", !triggers.isEmpty());
+            for(var t : triggers.entrySet()) {
+                stmt.executeUpdate(String.format("DROP TRIGGER \"%s\";", t.getKey()));
+                Logger.info("Disabled Trigger: {}", t.getKey());
+            }
+
+            try(var s = connection.prepareStatement(isNewAgent ? "UPDATE metadata_items SET audience_rating = ?, extra_data = ?, rating = NULL WHERE id = ?"
                     : "UPDATE metadata_items SET rating = ?, extra_data = ? WHERE id = ?")) {
                 for(var item : items) {
                     Double d = isNewAgent ? item.audienceRating : item.rating;
@@ -488,14 +470,12 @@ public class ImdbDatabaseSupport {
                 int[] records = s.executeBatch();
                 for(int c : records) {
                     if (c == Statement.EXECUTE_FAILED) {
-                        Logger.error("Batch Update failed: " + c + " | All: " + Arrays.toString(records));
-                        success = false;
-                        break;
+                        throw new SQLException("Batch Update failed: " + c + " | All: " + Arrays.toString(records));
                     }
                 }
 
-                if(success && isNewAgent) {
-                    try(var ratingsList = provider.connection.createStatement()) {
+                if(isNewAgent) {
+                    try(var ratingsList = connection.createStatement()) {
                         for(var item : items) {
                             Double d = item.audienceRating;
                             if(d == null)
@@ -508,70 +488,21 @@ public class ImdbDatabaseSupport {
                         ratingsList.executeBatch();
                     }
                 }
-            } catch (SQLException e) {
-                success = false;
-                throw Utility.rethrow(e);
-            } finally {
-                try {
-                    if(success) {
-                        provider.connection.commit();
-                    } else {
-                        provider.connection.rollback();
-                    }
-                } catch(SQLException e) {
-                    throw Utility.rethrow(e);
-                }
             }
+
+            for(var t : triggers.entrySet()) {
+                stmt.executeUpdate(t.getValue());
+                Logger.info("Restored Trigger: {}", t.getKey());
+            }
+
+            connection.commit();
         } catch(Exception e) {
+            try {
+                connection.rollback();
+            } catch(SQLException r) {
+                e.addSuppressed(r);
+            }
             throw Utility.rethrow(e);
-        } finally {
-            for(AutoCloseable a : close) {
-                try {
-                    a.close();
-                } catch (Exception e) {}
-            }
-            close.clear();
-
-            if(mitigationIcuTriggersDisabled) {
-                Map<String, String> uncompleted = new LinkedHashMap<>(disabledTriggers);
-                try {
-                    Logger.info("=== RESTORING metadata_items TRIGGERS AFTER UPDATE ===");
-                    for(var s : disabledTriggers.entrySet()) {
-                        var stmt = provider.connection.createStatement();
-                        close.add(stmt);
-                        stmt.executeUpdate(s.getValue());
-                        Logger.info("Restored Trigger: {}", s.getKey());
-                        uncompleted.remove(s.getKey());
-                    }
-                    Logger.info("=== DATABASE CORRUPTION MITIGATION COMPLETED :: TRIGGERS RESTORED ===");
-                } catch (SQLException ex) {
-
-                    if(uncompleted.isEmpty()) {
-                        Logger.error(ex);
-                        Logger.error("Unknown error encountered. Please contact the author of this tool.");
-                        System.exit(-1);
-                    }
-
-                    Logger.error(ex);
-                    Logger.error("======================================");
-                    Logger.error("WARNING!!! COULD NOT RESTORE DISABLED TRIGGERS IN ICU MITIGATION!!!");
-                    Logger.error("RUN THE TRIGGER CREATION QUERIES BELOW ON YOUR PLEX DATABASE MANUALLY TO RESTORE THE DISABLED TRIGGERS!");
-                    Logger.error("======================================");
-                    for(var s : uncompleted.entrySet()) {
-                        Logger.error(s.getValue());
-                    }
-                    Logger.error("======================================");
-                    Logger.error("TOOL WILL EXIT NOW! DON'T USE BEFORE HAVING EXECUTED THESE COMMANDS!");
-                    Logger.error("CONTACT THE AUTHOR OF THIS TOOL IF YOU DON'T KNOW WHAT TO DO NOW!");
-                    System.exit(-1);
-                } finally {
-                    for(AutoCloseable a : close) {
-                        try {
-                            a.close();
-                        } catch (Exception e) {}
-                    }
-                }
-            }
         }
     }
 

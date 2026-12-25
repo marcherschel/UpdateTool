@@ -79,6 +79,23 @@ except FileNotFoundError:
     if expected_paths:
         fail("UpdateTool did not download the IMDb rating dataset (no rating_set.tsv in /config)")
 
+def schema(db):
+    con = sqlite3.connect(f"file:{db}?immutable=1", uri=True)
+    result = dict(con.execute("SELECT type || ' ' || name, sql FROM sqlite_master").fetchall())
+    con.close()
+    return result
+
+
+# UpdateTool must leave Plex's schema as it found it: e.g. the triggers that keep the full text
+# indexes in sync (Plex's search breaks and FTS reports "database disk image is malformed" without them).
+schema_before = schema(os.path.join(out, "before.db"))
+for run in range(1, runs + 1):
+    schema_after = schema(os.path.join(out, f"after-run{run}.db"))
+    for k in sorted(schema_before.keys() - schema_after.keys()):
+        fail(f"run {run} removed {k} from the database")
+    for k in sorted(schema_after.keys() - schema_before.keys()):
+        fail(f"run {run} added {k} to the database")
+
 before = rows(os.path.join(out, "before.db"))
 after = rows(os.path.join(out, f"after-run{runs}.db"))
 lists_before = ratings_lists(os.path.join(out, "before.db"))
