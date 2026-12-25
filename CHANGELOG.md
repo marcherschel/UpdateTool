@@ -2,11 +2,23 @@
 - upgraded UpdateTool and the GUI to Java 25 LTS (Gradle 9, JavaFX 25); bare metal users need Java 25+
 - API keys, TVDB PINs and tokens are never written to the logs anymore (also not through `DUMP_ENV_VARS_ON_STARTUP` or logged HTTP responses)
 - fixed TV shows and episodes of libraries using the legacy TMDB agent only getting their rating on the second run
+- fixed episodes and movies with a valid, rated IMDB id silently never getting an IMDB rating [[142](https://github.com/marcherschel/UpdateTool/pull/142)]
+  - items with more than one version (e.g. a 1080p and a 4K file) were skipped entirely
+  - items sharing an IMDB id (duplicates) overwrote each other, so only one of them was rated; this is the `Null value encountered. Should not be possible` error [[138](https://github.com/marcherschel/UpdateTool/issues/138)]
+  - items with several IMDB ids (e.g. two-part episodes) now fall back to their other ids if the first one has no rating
+  - IMDB ids that Plex corrects later are picked up instead of the cached old id
 - GUI: standalone downloads for Windows, macOS (Intel + Apple silicon) and Linux (x64 + ARM) that bring their own Java runtime; the Java path setting is gone, the GUI runs UpdateTool with the runtime it runs on and shows it
 - GUI: downloaded UpdateTool jars are checked against the release's `SHA256SUMS`; fixed an empty capability being passed when none was set and the GUI version comparison
 - the docker image builds UpdateTool from source, runs on `eclipse-temurin:25-jre` and is published for `linux/amd64` and `linux/arm64` with SBOM, provenance attestation and cosign signature
 - releases (jar, docker image, GUI) are built, tested end-to-end, attested and published by GitHub Actions
 - removed the unraid installer (it shipped Java 17 and could no longer run UpdateTool) - run the docker image on unraid instead
+- the docker image no longer ships Java 21.0.6, which is affected by CVE-2026-114938 ("Java4Shell") [[140](https://github.com/marcherschel/UpdateTool/issues/140)]
+
+**Shoutouts 🎉**
+
+Thanks a lot to [@rebelancap](https://github.com/rebelancap) for tracking down four separate causes of missing episode and movie ratings and fixing them in [#142](https://github.com/marcherschel/UpdateTool/pull/142) - tested against a real library of ~26,700 episodes, it closes a gap of 1,685 episodes without IMDB ratings and fixes the long-standing [#138](https://github.com/marcherschel/UpdateTool/issues/138)!
+
+Thanks as well to [@paour](https://github.com/paour) for the detailed report of the Java vulnerability in the docker image, including a workaround for everyone until this release [[140](https://github.com/marcherschel/UpdateTool/issues/140)].
 
 ## 2.0.0
 - upgraded build system & codebase to Java 21 LTS in order to realize long term support of this tool
