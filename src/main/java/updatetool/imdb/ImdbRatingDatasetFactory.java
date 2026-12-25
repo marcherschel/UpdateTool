@@ -22,6 +22,8 @@ import updatetool.imdb.ImdbDatabaseSupport.ImdbMetadataResult;
 public final class ImdbRatingDatasetFactory {
     public static final String SCRAPE_FAILED = "SCRAPE_FAILED";
     public static final String SCRAPE_DISABLED = "SCRAPE_DISABLED";
+    /** The IMDB rating has fewer votes than MIN_VOTES requires for the item's library: the item is left as it is. */
+    public static final String MIN_VOTES_NOT_REACHED = "MIN_VOTES_NOT_REACHED";
 
     private static URL urlExceptionHack() {
 
@@ -154,6 +156,8 @@ public final class ImdbRatingDatasetFactory {
             }
         }
 
+        var minVotes = ImdbDockerImplementation.minVotes();
+
         // Stage 1: Process ITEMS that are for sure in the dataset
         Logger.info("Reading data of IMDB Dataset via Buffer...");
         try(var reader = Files.newBufferedReader(Main.PWD.resolve(RATING_SET))) {
@@ -167,10 +171,12 @@ public final class ImdbRatingDatasetFactory {
                 var candidates = lookup.remove(imdbId);
 
                 if(candidates != null) {
+                    long votes = votes(split);
                     for(var candidate : candidates) {
                         // The resolved id wins; an item's other ids are only a fallback for when that one has no rating
                         if(imdbId.equals(candidate.imdbId) || !data.containsKey(candidate)) {
-                            data.put(candidate, new ScreenScrapedRating(rating, imdbId, candidate.title, scraper));
+                            boolean enoughVotes = votes >= minVotes.forLibrary(candidate.libraryId);
+                            data.put(candidate, new ScreenScrapedRating(enoughVotes ? rating : MIN_VOTES_NOT_REACHED, imdbId, candidate.title, scraper));
                         }
                     }
                 }
@@ -179,11 +185,25 @@ public final class ImdbRatingDatasetFactory {
             throw Utility.rethrow(e);
         }
 
-        // Stage 2: Prepare leftovers to be screenscraped if enabled
+        // Stage 2: Prepare leftovers to be screenscraped if enabled. A scraped rating has no vote count,
+        // so items of libraries with a MIN_VOTES minimum are not scraped.
         for(var i : items) {
-            data.computeIfAbsent(i, k -> new ScreenScrapedRating(null, i.imdbId, i.title, scraper));
+            data.computeIfAbsent(i, k -> new ScreenScrapedRating(minVotes.forLibrary(i.libraryId) > 0 ? MIN_VOTES_NOT_REACHED : null, i.imdbId, i.title, scraper));
+        }
+
+        long below = data.values().stream().filter(r -> MIN_VOTES_NOT_REACHED.equals(r.exportRating())).count();
+        if(below > 0) {
+            Logger.info("{} item(s) left as they are: their IMDB rating has fewer votes than MIN_VOTES requires.", below);
         }
 
         return data;
+    }
+
+    private static long votes(String[] split) {
+        try {
+            return split.length > 2 ? Long.parseLong(split[2]) : 0;
+        } catch(NumberFormatException e) {
+            return 0;
+        }
     }
 }

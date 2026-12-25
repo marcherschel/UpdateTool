@@ -24,6 +24,7 @@ import updatetool.common.Capabilities;
 import updatetool.common.DatabaseSupport;
 import updatetool.common.DatabaseSupport.Library;
 import updatetool.common.KeyValueStore;
+import updatetool.common.MinVotes;
 import updatetool.common.Redact;
 import updatetool.common.SqliteDatabaseProvider;
 import updatetool.common.Utility;
@@ -40,6 +41,12 @@ public class ImdbDockerImplementation extends Implementation {
                                    UNLOCK_FOR_NEW_TV_AGENT = new HashSet<>();
 
     private static final EnumSet<Capabilities> CAPABILITIES = EnumSet.allOf(Capabilities.class);
+    private static MinVotes MIN_VOTES = MinVotes.NONE;
+
+    /** Minimum number of IMDB votes per library (environment variable MIN_VOTES). */
+    public static MinVotes minVotes() {
+        return MIN_VOTES;
+    }
     public static final boolean checkCapability(Capabilities capability) {
         return CAPABILITIES.contains(capability);
     }
@@ -54,7 +61,7 @@ public class ImdbDockerImplementation extends Implementation {
     }
 
     @Override
-    @SuppressFBWarnings("DM_EXIT")
+    @SuppressFBWarnings(value = {"DM_EXIT", "ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"}, justification = "bootstrap runs once and sets the tool-wide settings, like the other statics here")
     public void bootstrap(Map<String, String> args) throws Exception {
         apikeyTmdb = System.getenv("TMDB_API_KEY");
         String tvdbAuthLegacy = System.getenv("TVDB_AUTH_STRING");
@@ -63,6 +70,7 @@ public class ImdbDockerImplementation extends Implementation {
         String ignore = System.getenv("IGNORE_LIBS");
         String capabilitiesEnv = System.getenv("CAPABILITIES");
         String unlockForNewTvAgent = System.getenv("UNLOCK_FOR_NEW_TV_AGENT");
+        String minVotes = System.getenv("MIN_VOTES");
         String overrideDatabaseLocation = System.getenv("OVERRIDE_DATABASE_LOCATION");
         String executeUpdatesOverPlexSqliteVersion = System.getenv("USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS");
 
@@ -192,6 +200,16 @@ public class ImdbDockerImplementation extends Implementation {
                     Logger.info("Unlocking library for IMDB TV Show rating update for the new TV Show agent: {}", i);
                 } catch(NumberFormatException e) {}
             }
+        }
+
+        try {
+            MIN_VOTES = MinVotes.parse(minVotes);
+        } catch(IllegalArgumentException e) {
+            Logger.error("Invalid MIN_VOTES value ({}). Use a number for all libraries and/or <library id>:<votes>, separated by ';' (e.g. MIN_VOTES=1000;3:100).", e.getMessage());
+            System.exit(-1);
+        }
+        if(MIN_VOTES.isEnabled()) {
+            Logger.info("Minimum IMDB votes for a rating to be used (MIN_VOTES): {}", MIN_VOTES);
         }
 
         if(checkCapability(Capabilities.DISABLE_SCREEN_SCRAPE)) {

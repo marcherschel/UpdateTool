@@ -92,6 +92,7 @@ Name | Description
 `TVDB_API_KEY`|Enables TVDB Series library processing using either the v3 legacy key or the v4 pin
 `UNLOCK_FOR_NEW_TV_AGENT`|Opt-in for libraries using the new TV Show agent. All libraries that are opted-in this way will have their ratings changed to IMDB ratings by this tool ([more here](#opt-in-for-libraries-using-the-new-tv-show-agent))
 `IGNORE_LIBS`|Ignore libraries with certain IDs ([more here](#Ignore-libraries-from-being-updated))
+`MIN_VOTES`|Only use IMDB ratings with at least this many votes, globally or per library ([more here](#minimum-number-of-imdb-votes))
 `CAPABILITIES`|Custom flags for the tool ([more here](#supply-custom-capability-flags))
 `JVM_MAX_HEAP`|Only relevant for the docker. Specify max. heap allocatable by the JVM (default 256m). Can be useful if you have a really large library (40000+ items) and you run in memory related crashes. Must be specified in bytes (i.e. 256m, 1g, 2g, 512m)
 
@@ -210,6 +211,23 @@ Ignoring the libraries with the IDs 1, 5, 8:
 ```
 IGNORE_LIBS="1;5;8"
 ```
+
+### Minimum number of IMDB votes
+
+A title with a handful of votes can have a 9.8 on IMDB, which makes sorting by rating useless. With `MIN_VOTES` UpdateTool only uses IMDB ratings that have at least that many votes. Items below the minimum are left as they are: they keep whatever rating they have.
+
+`MIN_VOTES` takes `;` separated entries: a plain number is the minimum for all libraries, `<library id>:<votes>` sets it for one library. Library ids are the ones UpdateTool prints at the beginning of its log.
+
+```sh
+# At least 1000 votes everywhere
+MIN_VOTES="1000"
+# At least 1000 votes, but only 100 in library 3 and no minimum in library 6
+MIN_VOTES="1000;3:100;6:0"
+# Only library 3 needs 100 votes, all other libraries have no minimum
+MIN_VOTES="3:100"
+```
+
+Ratings UpdateTool has to screen scrape from imdb.com (titles missing from IMDB's dataset) come without a vote count, so they are not used in libraries with a minimum.
 
 ### Supply custom capability flags
 

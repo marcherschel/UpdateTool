@@ -14,6 +14,9 @@ meta {
              | (Optional) TVDB_API_KEY: Used to auth with the TVDB API.
              | (Optional) IGNORE_LIBS: Ignore libraries from being touched by this tool by supplying a set of library ids as a semicolon ';' seperated string.
              |            Example: Ignoring 1 => IGNORE_LIBS=1 | Ignoring 1, 2, 3 => IGNORE_LIBS=1;2;3
+             | (Optional) MIN_VOTES: Only use IMDB ratings with at least this many votes; items below are left as they are.
+             |            A number applies to all libraries, <library id>:<votes> to one library (';' seperated).
+             |            Example: MIN_VOTES=1000 | MIN_VOTES=1000;3:100;6:0 (library 3 needs 100, library 6 no minimum)
              | (Optional) CAPABILITIES: Specify special settings for the tool. Must be entered as a ';' seperated string.
              |            Currently available: 
              |            - NO_TV => Ignore all TV Show libraries
