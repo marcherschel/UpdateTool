@@ -5,12 +5,11 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.tinylog.Logger;
 import com.google.gson.Gson;
-import com.google.gson.internal.LinkedTreeMap;
 import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.JsonPath;
 import com.jayway.jsonpath.Option;
@@ -39,24 +38,26 @@ public class TvdbApiV3 extends AbstractApi implements TvdbApi {
     private final HttpRunner<String, UnmarshalTvdb, ImdbMetadataResult> runner;
     private final HttpRunner<String, String, ImdbMetadataResult> runnerMovie;
 
+    @SuppressFBWarnings(value = {"NP_UNWRITTEN_FIELD", "UWF_NULL_FIELD"}, justification = "Gson sets the fields by reflection")
     private class UnmarshalTvdb {
         public final String Error = null;
         private final Object data = null;
 
+        // Only the java.util interfaces: which Map/List implementation Gson uses for untyped JSON
+        // is an implementation detail (LinkedTreeMap up to 2.14, LinkedHashMap since 2.15).
         private boolean isSeries() {
-            return data instanceof LinkedTreeMap;
+            return data instanceof Map;
         }
 
         private boolean isEpisode() {
-            return data instanceof ArrayList;
+            return data instanceof List<?> list && !list.isEmpty() && list.get(0) instanceof Map;
         }
 
-        @SuppressWarnings("rawtypes")
         private String getImdbId() {
-            if(data == null) return null;
-            if(isSeries()) return (String) ((LinkedTreeMap) data).get("imdbId");
-            if(isEpisode()) return (String) ((LinkedTreeMap) ((ArrayList) data).get(0)).get("imdbId");
-            return null;
+            Object id = null;
+            if(isSeries()) id = ((Map<?, ?>) data).get("imdbId");
+            if(isEpisode()) id = ((Map<?, ?>) ((List<?>) data).get(0)).get("imdbId");
+            return id instanceof String s ? s : null;
         }
     }
 
