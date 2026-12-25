@@ -26,6 +26,12 @@
       "groupName": "docker base images"
     },
     {
+      "description": "All non-major Gradle dependency updates in one PR: the dependencies sit on neighbouring lines of build.gradle, so separate PRs conflict with each other after every merge.",
+      "matchManagers": ["gradle"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "gradle dependencies (non-major)"
+    },
+    {
       "description": "JavaFX modules are one release.",
       "matchPackageNames": ["org.openjfx:**"],
       "groupName": "javafx"
