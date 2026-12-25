@@ -1,14 +1,14 @@
 name: release-tool
 
-# Tool release, started by hand: Actions -> release-tool -> Run workflow (on master) with the kind
+# Tool release, started by hand: Actions -> release-tool -> Run workflow (on main) with the kind
 # of release. The version is never typed by hand (hack/next-version.sh tool). The CI suite runs on
-# the master commit; only when it passes is the bare tag X.Y.Z created on that commit. It publishes:
+# the main commit; only when it passes is the bare tag X.Y.Z created on that commit. It publishes:
 #   docker.io/<DOCKER_IMAGE>:X.Y.Z and :latest           linux/amd64 + linux/arm64, with SBOM and
 #                                                       provenance attestations, cosign signature
 #   GitHub release X.Y.Z   UpdateTool-X.Y.Z.jar (provenance + SBOM attestations), its SBOMs
 #                          (.spdx.json, .cdx.json), SHA256SUMS, SHA256SUMS.sigstore.json and the
 #                          provenance bundle UpdateTool-X.Y.Z.intoto.jsonl
-# Last, VERSION on master is set to X.Y.Z (pull request, auto-merged once CI passes): running GUIs and containers treat it as the update
+# Last, VERSION on main is set to X.Y.Z (pull request, auto-merged once CI passes): running GUIs and containers treat it as the update
 # channel and download releases/download/X.Y.Z/UpdateTool-X.Y.Z.jar, which exists by then.
 # How to verify a release: README.md#verifying-a-release.
 #
@@ -65,8 +65,8 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           BUMP: ${{ inputs.bump }}
         run: |
-          if [ "$GITHUB_REF" != refs/heads/master ]; then
-            echo "::error::releases are cut from master, not ${GITHUB_REF}"; exit 1
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::releases are cut from main, not ${GITHUB_REF}"; exit 1
           fi
           if [ -z "$INPUT_TAG" ]; then
             version=$(hack/next-version.sh tool "$BUMP")
@@ -227,7 +227,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      IDENTITY_REGEXP: ^https://github\.com/${{ github.repository }}/\.github/workflows/release-tool\.yaml@refs/heads/master$
+      IDENTITY_REGEXP: ^https://github\.com/${{ github.repository }}/\.github/workflows/release-tool\.yaml@refs/heads/main$
       OIDC_ISSUER: https://token.actions.githubusercontent.com
     steps:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -291,9 +291,9 @@ jobs:
 
   # Last: only now do running GUIs and containers see the new version. VERSION moves through a
   # pull request (octo-sts identity "release", .github/chainguard/release.sts.yaml) that CI checks
-  # and auto-merges like any other change to master.
+  # and auto-merges like any other change to main.
   channel:
-    name: Update VERSION on master
+    name: Update VERSION on main
     needs: [plan, github-release]
     if: ${{ !cancelled() && needs.github-release.result == 'success' }}
     runs-on: ubuntu-26.04

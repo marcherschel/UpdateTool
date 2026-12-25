@@ -1,13 +1,13 @@
 name: release-gui
 
-# GUI release, started by hand: Actions -> release-gui -> Run workflow (on master) with the kind
+# GUI release, started by hand: Actions -> release-gui -> Run workflow (on main) with the kind
 # of release (hack/next-version.sh gui). After the CI suite passes, the tag gX.Y.Z is created and
 # the release gets, per platform (linux, linux-aarch64, mac, mac-aarch64, win):
 #   UpdateTool-GUI-<platform>-X.Y.Z.jar                  needs Java 25+ installed
 #   UpdateTool-GUI-<platform>-X.Y.Z-standalone.{tar.gz,zip}  brings its own Java runtime
 # plus SHA256SUMS, SHA256SUMS.sigstore.json and the provenance bundle, all with build provenance
 # attestations. The tool release stays the repository's "Latest" release. Last,
-# updatetool-gui/VERSION on master is set to X.Y.Z (pull request, auto-merged once CI passes),
+# updatetool-gui/VERSION on main is set to X.Y.Z (pull request, auto-merged once CI passes),
 # which running GUIs check for updates.
 
 on:
@@ -51,8 +51,8 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
         run: |
-          if [ "$GITHUB_REF" != refs/heads/master ]; then
-            echo "::error::releases are cut from master, not ${GITHUB_REF}"; exit 1
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::releases are cut from main, not ${GITHUB_REF}"; exit 1
           fi
           version=$(hack/next-version.sh gui "$BUMP")
           if git rev-parse -q --verify "refs/tags/g${version}" >/dev/null; then
@@ -163,7 +163,7 @@ jobs:
       attestations: write
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      IDENTITY_REGEXP: ^https://github\.com/${{ github.repository }}/\.github/workflows/release-gui\.yaml@refs/heads/master$
+      IDENTITY_REGEXP: ^https://github\.com/${{ github.repository }}/\.github/workflows/release-gui\.yaml@refs/heads/main$
       OIDC_ISSUER: https://token.actions.githubusercontent.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -207,7 +207,7 @@ jobs:
   # Last: only now do running GUIs see the new version. updatetool-gui/VERSION moves through a
   # pull request (octo-sts identity "release") that CI checks and auto-merges.
   channel:
-    name: Update updatetool-gui/VERSION on master
+    name: Update updatetool-gui/VERSION on main
     needs: [plan, release]
     runs-on: ubuntu-26.04
     timeout-minutes: 5

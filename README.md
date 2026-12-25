@@ -323,7 +323,7 @@ There is also a GUI to assist users that feel uncomfortable with the CLI way of 
 - `UpdateTool-GUI-<platform>-X.Y.Z-standalone.zip|tar.gz` brings its own Java runtime: **no Java installation needed**. Unpack it and start `UpdateTool-GUI` (on macOS `UpdateTool-GUI.app`). The first start on macOS and Windows needs one extra step, see [Starting the unsigned standalone GUI](#starting-the-unsigned-standalone-gui).
 - `UpdateTool-GUI-<platform>-X.Y.Z.jar` runs on an installed [Java 25+ runtime](https://adoptium.net/temurin/releases?version=25).
 
-![](https://raw.githubusercontent.com/marcherschel/UpdateTool/master/img/gui.PNG)
+![](https://raw.githubusercontent.com/marcherschel/UpdateTool/main/img/gui.PNG)
 
 The GUI automatically downloads and updates the used version of UpdateTool (checked against the release's `SHA256SUMS`) and runs it with the same Java runtime the GUI runs on, which it shows at the bottom. You are only required to set the path to the Plex Media Server data folder. If you want to enable TMDB/TVDB resolvement simply tick the boxes and supply the API keys via the text fields. To start and stop the tool use the respective buttons.
 
@@ -365,10 +365,10 @@ The plain `UpdateTool-GUI-<platform>-X.Y.Z.jar` files are not affected by this, 
 
 Releases are cut by the GitHub Actions workflows, never by hand:
 
-- **UpdateTool** (jar + docker image): Actions -> `release-tool` -> Run workflow on `master` with `patch`, `minor` or `major`. The CI suite (build, unit tests, e2e) runs first; only then are the tag `X.Y.Z`, the docker image and the GitHub release created. `VERSION` on `master` - the update channel of running GUIs and containers - moves last, through a pull request that CI checks and auto-merges.
-- **GUI**: Actions -> `release-gui` -> Run workflow on `master`. Builds the jars and the standalone apps for all five platforms, starts each of them once, then tags `gX.Y.Z`, releases and moves `updatetool-gui/VERSION` last (again through an auto-merged pull request).
+- **UpdateTool** (jar + docker image): Actions -> `release-tool` -> Run workflow on `main` with `patch`, `minor` or `major`. The CI suite (build, unit tests, e2e) runs first; only then are the tag `X.Y.Z`, the docker image and the GitHub release created. `VERSION` on `main` - the update channel of running GUIs and containers - moves last, through a pull request that CI checks and auto-merges.
+- **GUI**: Actions -> `release-gui` -> Run workflow on `main`. Builds the jars and the standalone apps for all five platforms, starts each of them once, then tags `gX.Y.Z`, releases and moves `updatetool-gui/VERSION` last (again through an auto-merged pull request).
 
-`master` is protected by a ruleset: the `ci ok` check must pass for every change. Renovate and the channel pull requests use short-lived [octo-sts](https://github.com/octo-sts/app) tokens (`.github/chainguard/*.sts.yaml`), so the octo-sts GitHub App must be installed on the repository. Pushing to Docker Hub needs the repository variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` (optional variable `DOCKER_IMAGE`, default `mynttt/updatetool`).
+`main` is protected by a ruleset: the `ci ok` check must pass for every change. The default branch was renamed from `master`; GUIs and containers released before that still poll `master/VERSION`, which GitHub redirects to `main` only as long as no branch named `master` exists again, so never create one. Renovate and the channel pull requests use short-lived [octo-sts](https://github.com/octo-sts/app) tokens (`.github/chainguard/*.sts.yaml`), so the octo-sts GitHub App must be installed on the repository. Pushing to Docker Hub needs the repository variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` (optional variable `DOCKER_IMAGE`, default `mynttt/updatetool`).
 
 ## Verifying a release
 
@@ -378,12 +378,12 @@ gh attestation verify UpdateTool-X.Y.Z.jar --repo marcherschel/UpdateTool
 gh attestation verify UpdateTool-X.Y.Z.jar --repo marcherschel/UpdateTool --predicate-type https://spdx.dev/Document/v2.3
 # Checksums: keyless cosign signature from the release workflow
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity-regexp '^https://github\.com/marcherschel/UpdateTool/\.github/workflows/release-(tool|gui)\.yaml@refs/heads/master$' \
+  --certificate-identity-regexp '^https://github\.com/marcherschel/UpdateTool/\.github/workflows/release-(tool|gui)\.yaml@refs/heads/(main|master)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 # Docker image: signature, provenance, SBOM
 cosign verify mynttt/updatetool:X.Y.Z \
-  --certificate-identity-regexp '^https://github\.com/marcherschel/UpdateTool/\.github/workflows/release-tool\.yaml@refs/heads/master$' \
+  --certificate-identity-regexp '^https://github\.com/marcherschel/UpdateTool/\.github/workflows/release-tool\.yaml@refs/heads/(main|master)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 gh attestation verify oci://docker.io/mynttt/updatetool:X.Y.Z --repo marcherschel/UpdateTool
 docker buildx imagetools inspect mynttt/updatetool:X.Y.Z --format '{{ json .SBOM }}'

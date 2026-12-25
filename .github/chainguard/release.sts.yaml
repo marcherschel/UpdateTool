@@ -1,12 +1,12 @@
 # octo-sts trust policy for the release workflows (release-tool.yaml, release-gui.yaml): after a
 # release is published they move the update channel (VERSION, updatetool-gui/VERSION) through a
 # pull request. Unlike the GITHUB_TOKEN, this token's pull request triggers the CI suite, and the
-# master ruleset ("ci ok" required) applies to it like to any other change.
+# main ruleset ("ci ok" required) applies to it like to any other change.
 # Needs the octo-sts GitHub App installed on this repository (https://github.com/octo-sts/app).
 issuer: https://token.actions.githubusercontent.com
-subject_pattern: repo:marcherschel(@22261092)?/UpdateTool(@230348682)?:ref:refs/heads/master
+subject_pattern: repo:marcherschel(@22261092)?/UpdateTool(@230348682)?:ref:refs/heads/main
 claim_pattern:
-  job_workflow_ref: marcherschel/UpdateTool/\.github/workflows/release-(tool|gui)\.yaml@refs/heads/master
+  job_workflow_ref: marcherschel/UpdateTool/\.github/workflows/release-(tool|gui)\.yaml@refs/heads/main
 
 permissions:
   contents: write
