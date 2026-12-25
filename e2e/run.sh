@@ -71,6 +71,7 @@ sql="/e2e/fixtures/$fixture.sql"
 for p in $(field patches | python3 -I -c 'import json,sys; t=sys.stdin.read().strip(); print(" ".join(json.loads(t)) if t else "")'); do
     sql="$sql /e2e/fixtures/$p.sql"
 done
+sql="$sql /e2e/fixtures/reset-ratings.sql"
 db_dir="$out/plexdata/Plug-in Support/Databases"
 plex_sqlite() {
     docker run --rm --user "$uid" -v "$e2e:/e2e:ro" -v "$db_dir:/db" --entrypoint bash "$image" -c "$1"
@@ -112,7 +113,12 @@ for k in $(field keys | python3 -I -c 'import json,sys; print(" ".join(json.load
 done
 
 status=0
+between=$(field between_runs | python3 -I -c 'import json,sys; t=sys.stdin.read().strip(); print(" ".join("/e2e/fixtures/%s.sql" % p for p in json.loads(t)) if t else "")')
 for run in $(seq "$runs"); do
+    if [ "$run" -gt 1 ] && [ -n "$between" ]; then
+        # Changes Plex makes between two runs (e.g. a corrected match).
+        plex_sqlite "set -e; for f in $between; do '/usr/app/plexsqlitedriver/Plex SQLite' /db/com.plexapp.plugins.library.db < \$f >/dev/null; done"
+    fi
     : > "$out/mock/requests.jsonl"
     docker run -d --name "$tool" --network "$net" --user "$uid" \
         -v "$out/plexdata:/plexdata" -v "$out/config:/config" -v "$out/certs:/certs:ro" \

@@ -19,6 +19,12 @@ import sys
 e2e, name, out, *secrets = sys.argv[1:]
 scenario = json.load(open(os.path.join(e2e, "scenarios.json")))[name]
 items = json.load(open(os.path.join(e2e, "fixtures", scenario["fixture"] + ".json")))["items"]
+# Patches may bring their own expectations (same id: replaced, new id: added).
+for patch in scenario.get("patches", []) + scenario.get("between_runs", []):
+    sidecar = os.path.join(e2e, "fixtures", patch + ".json")
+    if os.path.exists(sidecar):
+        extra = {i["id"]: i for i in json.load(open(sidecar))["items"]}
+        items = [extra.pop(i["id"], i) for i in items] + list(extra.values())
 runs = scenario.get("runs", 1)
 expected_paths = set(scenario["expect"])
 failures = []
@@ -63,7 +69,9 @@ for p in expected_paths - paths_seen:
     fail(f"scenario expects path {p!r}, which fixture {scenario['fixture']} does not have")
 
 for item in items:
-    b, a = before[item["id"]], after.get(item["id"])
+    b, a = before.get(item["id"]), after.get(item["id"])
+    if b is None:
+        b = {"rating": None, "audience_rating": None, "extra_data": None}
     label = f"{item['path']} {item['kind']} #{item['id']}"
     if a is None:
         fail(f"{label}: deleted from the database")
@@ -92,7 +100,7 @@ for item in items:
             fail(f"{label}: changed although its path is not processed in this scenario "
                  f"(rating {b['rating']} -> {a['rating']}, audience_rating {b['audience_rating']} -> {a['audience_rating']})")
 
-if runs > 1:
+if runs > 1 and not scenario.get("between_runs"):
     first = rows(os.path.join(out, "after-run1.db"))
     changed = [i for i in after if (first[i]["rating"], first[i]["audience_rating"], first[i]["extra_data"]) != (after[i]["rating"], after[i]["audience_rating"], after[i]["extra_data"])]
     if changed:

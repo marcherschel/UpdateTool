@@ -5,6 +5,8 @@ import java.net.URL;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -143,8 +145,14 @@ public final class ImdbRatingDatasetFactory {
     public static HashMap<ImdbMetadataResult, ExportedRating> loadFromDataset(List<ImdbMetadataResult> items, ImdbScraper scraper) {
         var data = new HashMap<ImdbMetadataResult, ExportedRating>();
 
-        var lookup = new HashMap<String, ImdbMetadataResult>();
-        items.forEach(i -> lookup.put(i.imdbId, i));
+        // Several items can share an IMDB id (duplicates), and an item can carry several ids (e.g. two-part
+        // episodes), so map every id to all of its items instead of one id to one item.
+        var lookup = new HashMap<String, List<ImdbMetadataResult>>();
+        for(var i : items) {
+            for(var id : i.imdbCandidates.isEmpty() ? Collections.singletonList(i.imdbId) : i.imdbCandidates) {
+                lookup.computeIfAbsent(id, k -> new ArrayList<>()).add(i);
+            }
+        }
 
         // Stage 1: Process ITEMS that are for sure in the dataset
         Logger.info("Reading data of IMDB Dataset via Buffer...");
@@ -156,10 +164,15 @@ public final class ImdbRatingDatasetFactory {
                 var imdbId = split[0];
                 var rating = split[1];
 
-                var candidate = lookup.remove(imdbId);
+                var candidates = lookup.remove(imdbId);
 
-                if(candidate != null) {
-                    data.put(candidate, new ScreenScrapedRating(rating, imdbId, candidate.title, scraper));
+                if(candidates != null) {
+                    for(var candidate : candidates) {
+                        // The resolved id wins; an item's other ids are only a fallback for when that one has no rating
+                        if(imdbId.equals(candidate.imdbId) || !data.containsKey(candidate)) {
+                            data.put(candidate, new ScreenScrapedRating(rating, imdbId, candidate.title, scraper));
+                        }
+                    }
                 }
             }
         } catch(IOException e) {
@@ -167,7 +180,9 @@ public final class ImdbRatingDatasetFactory {
         }
 
         // Stage 2: Prepare leftovers to be screenscraped if enabled
-        lookup.values().forEach(i -> data.put(i, new ScreenScrapedRating(null, i.imdbId, i.title, scraper)));
+        for(var i : items) {
+            data.computeIfAbsent(i, k -> new ScreenScrapedRating(null, i.imdbId, i.title, scraper));
+        }
 
         return data;
     }

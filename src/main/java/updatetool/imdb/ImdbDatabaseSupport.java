@@ -52,6 +52,8 @@ public class ImdbDatabaseSupport {
     public static class ImdbMetadataResult {
         //Id will be resolved in the pipeline and not here
           public String imdbId, extractedId;
+          /** Every IMDB id of a new agent item (some episodes carry 2+); fallbacks for when imdbId has no rating. */
+          public List<String> imdbCandidates = List.of();
           public String title, hash;
           public Integer id, libraryId, index, parentId;
           public String extraData, guid;
@@ -192,7 +194,8 @@ public class ImdbDatabaseSupport {
     }
 
     public RequestedImdbMetadata requestEntries(long libraryId, LibraryType type) {
-        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count = 1 AND library_section_id = " + libraryId, type);
+        // media_item_count >= 1: items with multiple versions (e.g. a 1080p and a 4K file) have a count of 2+ and must be rated too
+        return requestMetadata("SELECT id, library_section_id, guid, title, extra_data, hash, rating, audience_rating, \"index\", parent_id from metadata_items WHERE media_item_count >= 1 AND library_section_id = " + libraryId, type);
     }
 
     public RequestedImdbMetadata requestTvSeriesRoot(long libraryId) {
@@ -232,9 +235,9 @@ public class ImdbDatabaseSupport {
         if(!Globals.isNewAgent(m))
             return false;
 
+        // Always re-read the external ids: Plex corrects them over time (e.g. a fixed IMDB id), and a
+        // cached entry that already contains an IMDB id would otherwise never be refreshed.
         String v = newAgentMapping.lookup(m.guid);
-        if(v != null && v.contains("imdb://"))
-            return false;
 
         StringBuilder sb = new StringBuilder();
         try(var handle = provider.queryFor("SELECT t.tag FROM taggings tg LEFT JOIN tags t ON tg.tag_id = t.id AND t.tag_type = 314 WHERE tg.metadata_item_id = " + m.id + " AND t.tag NOT NULL ORDER BY t.tag ASC")) {
@@ -247,10 +250,16 @@ public class ImdbDatabaseSupport {
         String result = sb.toString();
         boolean returnV = false;
 
-        if(!result.trim().isBlank()) {
-            returnV = newAgentMapping.cache(m.guid, result);
-            if(returnV) {
+        // Never replace an entry that has an IMDB id with one that has none. Several items can share a guid, and
+        // a duplicate whose tags lack an IMDB id must not wipe it; this also keeps ids Plex has since dropped (as before).
+        boolean wouldLoseImdb = v != null && v.contains("imdb://") && !result.contains("imdb://");
+        if(!result.trim().isBlank() && !result.equals(v) && !wouldLoseImdb) {
+            newAgentMapping.cache(m.guid, result);
+            returnV = true;
+            if(v == null) {
                 Logger.info("Associated and cached {} with new movie/TV show agent guid {} ({}).", result, m.guid, m.title);
+            } else {
+                Logger.info("Updated cached external ids {} -> {} for new movie/TV show agent guid {} ({}).", v, result, m.guid, m.title);
             }
         }
 
