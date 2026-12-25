@@ -2,12 +2,16 @@
 
 A tool to update the IMDB ratings for Plex libraries that contain movies via the IMDB, TMDB and TVDB agents.
 
-![GitHub](https://img.shields.io/github/license/marcherschel/UpdateTool)
-![GitHub issues](https://img.shields.io/github/issues/marcherschel/UpdateTool)
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/marcherschel/UpdateTool)
-![GitHub top language](https://img.shields.io/github/languages/top/marcherschel/UpdateTool)
-![Docker Image Size (tag)](https://img.shields.io/docker/image-size/mynttt/updatetool/latest)
-![Docker Pulls](https://img.shields.io/docker/pulls/mynttt/updatetool)
+[![CI](https://github.com/marcherschel/UpdateTool/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/marcherschel/UpdateTool/actions/workflows/ci.yaml?query=branch%3Amain)
+[![UpdateTool release](https://img.shields.io/github/v/release/marcherschel/UpdateTool?filter=!g*&label=UpdateTool)](https://github.com/marcherschel/UpdateTool/releases/latest)
+[![GUI release](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmarcherschel%2FUpdateTool%2Fmain%2Fupdatetool-gui%2FVERSION&query=%24&label=GUI&prefix=v&color=blue)](https://github.com/marcherschel/UpdateTool/releases?q=GUI)
+[![GitHub downloads](https://img.shields.io/github/downloads/marcherschel/UpdateTool/total)](https://github.com/marcherschel/UpdateTool/releases)
+[![Java 25+](https://img.shields.io/badge/Java-25%2B-orange)](https://adoptium.net/temurin/releases/?version=25)
+[![Docker Pulls](https://img.shields.io/docker/pulls/mynttt/updatetool)](https://hub.docker.com/r/mynttt/updatetool)
+[![Docker Image Size (tag)](https://img.shields.io/docker/image-size/mynttt/updatetool/latest)](https://hub.docker.com/r/mynttt/updatetool/tags)
+[![License](https://img.shields.io/github/license/marcherschel/UpdateTool)](https://github.com/marcherschel/UpdateTool/blob/main/LICENSE)
+[![GitHub issues](https://img.shields.io/github/issues/marcherschel/UpdateTool)](https://github.com/marcherschel/UpdateTool/issues)
+[![GitHub top language](https://img.shields.io/github/languages/top/marcherschel/UpdateTool)](https://github.com/marcherschel/UpdateTool)
 <span class="badge-paypal"><a href="https://paypal.me/mynttt" title="Donate to this project using Paypal"><img src="https://img.shields.io/badge/paypal-donate-yellow.svg" alt="PayPal donate button" /></a></span>
 
 ## Important
