@@ -1,5 +1,7 @@
 ## Unreleased
 - added `MIN_VOTES` to only use IMDB ratings with a minimum number of votes, for all libraries or per library [[118](https://github.com/marcherschel/UpdateTool/issues/118)]
+- the IMDB entry of Plex's ratings list (shown by Plex Web 4.160+ next to Rotten Tomatoes and TMDB) now gets the same IMDB rating; it kept Plex's own, older value before
+- added the `IMDB_RATINGS_ONLY` capability to remove the other entries (Rotten Tomatoes, TMDB) from that list, so Plex Web only shows the IMDB rating [[139](https://github.com/marcherschel/UpdateTool/issues/139)]
 
 ## 3.0.0 (GUI 2.0.0)
 - upgraded UpdateTool and the GUI to Java 25 LTS (Gradle 9, JavaFX 25); bare metal users need Java 25+

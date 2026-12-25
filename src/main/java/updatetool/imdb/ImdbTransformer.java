@@ -44,7 +44,8 @@ public class ImdbTransformer {
         return actualRating == null
                 || !areEqualDouble(actualRating, d, 3)
                 || !e.contains(isNewAgent ? NEW_IMDB : OLD_IMDB)
-                || e.containsAny(STRIP);
+                || e.containsAny(STRIP)
+                || PlexRatingsList.needsUpdate(meta, d);
     }
 
     public static void updateMetadata(Map.Entry<ImdbMetadataResult, ExportedRating> target) {
@@ -72,6 +73,11 @@ public class ImdbTransformer {
                 Logger.info("(Remove) Stripping useless badge data (RT, TMDB, TVDB) for: {}", meta.title);
                 STRIP.forEach(p -> extra.deleteKey(p.getKey()));
             }
+        }
+
+        if(PlexRatingsList.needsUpdate(meta, d)) {
+            Logger.info(PlexRatingsList.imdbOnly() && meta.otherRatingTags
+                    ? "(Ratings) Keep only IMDB in Plex's ratings list for: {}" : "(Ratings) Update IMDB entry in Plex's ratings list for: {}", meta.title);
         }
 
         var targetBadge = isNewAgent ? NEW_IMDB : OLD_IMDB;

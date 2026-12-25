@@ -248,6 +248,7 @@ Flag | Description
 `DONT_STRIP_OTHER_RATING_PROVIDERS`|Skips the step where rating labels provided by other providers such as TMDB/Rotten Tomatoes are removed
 `IGNORE_TV_SHOW_EPISODES`|Don't update ratings for TV Show episodes
 `DUMP_ENV_VARS_ON_STARTUP`|Dump environment variables on startup for debugging purposes
+`IMDB_RATINGS_ONLY`|Plex Web 4.160+ shows a list of ratings (IMDB, Rotten Tomatoes, TMDB) per movie, show and episode of the new Plex agents. Removes everything but IMDB from that list, so only the IMDB rating is shown. Plex puts the other ratings back when it refreshes an item's metadata; the next run removes them again. Without this flag only the IMDB entry of the list is kept up to date
 
 Multiple flags can be supplied as a semicolon separated string.
 
