@@ -34,7 +34,7 @@ dependencies {
     implementation 'org.tinylog:tinylog-impl:2.7.0'
     implementation 'org.slf4j:slf4j-simple:2.0.17'
     implementation 'de.mynttt:ezconf:1.1.0'
-    implementation 'org.jsoup:jsoup:1.19.1'
+    implementation 'org.jsoup:jsoup:1.24.1'
     implementation 'net.minidev:json-smart:2.5.2'
 
     compileOnly 'com.github.spotbugs:spotbugs-annotations:4.10.5'
