@@ -1,4 +1,4 @@
-## Unreleased (UpdateTool 3.0.0, GUI 2.0.0)
+## 3.0.0 (GUI 2.0.0)
 - upgraded UpdateTool and the GUI to Java 25 LTS (Gradle 9, JavaFX 25); bare metal users need Java 25+
 - API keys, TVDB PINs and tokens are never written to the logs anymore (also not through `DUMP_ENV_VARS_ON_STARTUP` or logged HTTP responses)
 - fixed TV shows and episodes of libraries using the legacy TMDB agent only getting their rating on the second run
