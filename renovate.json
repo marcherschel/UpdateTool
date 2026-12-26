@@ -42,16 +42,11 @@
       "groupName": "junit"
     },
     {
-      "description": "Plex Media Server in FLAVOUR (the .deb the bundled Plex SQLite comes from). The regex versioning accepts only plain 'X.Y.Z.BUILD-hash' tags, so the per-architecture tags ('...-amd64', '-arm64', '-armhf') and channel tags ('latest', 'beta', 'plexpass') are never proposed. No digest pinning: FLAVOUR holds a plain version.",
+      "description": "Plex Media Server in FLAVOUR (the .deb the bundled Plex SQLite comes from). The regex versioning accepts only plain 'X.Y.Z.BUILD-hash' tags, so the per-architecture tags ('...-amd64', '-arm64', '-armhf') and channel tags ('latest', 'beta', 'plexpass') are never proposed. No digest pinning: FLAVOUR holds a plain version. Merges itself once CI (amd64, arm64, arm/v7 image builds and e2e) is green.",
       "matchPackageNames": ["plexinc/pms-docker"],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-[0-9a-f]+$",
-      "pinDigests": false
-    },
-    {
-      "description": "Plex moves on minor and patch releases only: a new major is checked by hand before the bundled SQLite moves.",
-      "matchPackageNames": ["plexinc/pms-docker"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
+      "pinDigests": false,
+      "automerge": true
     }
   ],
   "customManagers": [

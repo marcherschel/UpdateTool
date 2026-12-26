@@ -32,6 +32,8 @@ meta {
              | (Optional) USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS: Use Plex's non-standard custom build of SQLite3 for write access.
              |            Useful for users that experience corruption of their database with UpdateTool.
              |            This must point to the SQLite binary that is in the main Plex folder (next to the server binary).
+             | (Optional) ALLOW_WRITES_WITHOUT_PLEX_SQLITE: Set to true to run without USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS.
+             |            UpdateTool then writes with its own SQLite, which can corrupt the Plex database. Not recommended.
              | (Optional) DISABLE_SCREEN_SCRAPE: Disables the screen scraping unit (extracts IMDB ratings from the website if not in dataset) 
              |            in case that there are issues with the IMDB web page such as 503 errors and timeouts that cause unsuccessful results and 
              |            slow down the metadata lookup process immensely.
