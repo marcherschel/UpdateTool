@@ -8,11 +8,12 @@ Docker's embedded DNS points these names at this container (network aliases, see
 IMDb itself (rating dataset, title pages) needs no key: the tests use the real one.
 
 The answers come from data/<fixture>.json, written by e2e/fixtures/build_testdb.py: real
-TMDB/TVDB ids mapped to their real IMDb ids.
+TMDB/TVDB ids mapped to their real IMDb ids. A fixture patch may bring data/<patch>.json (written
+by hand), merged on top.
 Only the fake credentials from the environment are accepted. Every request is appended to
 $OUT/requests.jsonl, with secrets replaced by whether they were valid.
 
-Env: FIXTURE, OUT, TLS_CERT, TLS_KEY, TMDB_KEY, TVDB_V3_KEY, TVDB_PIN, TVDB_APP_KEY
+Env: FIXTURE, PATCHES (space separated), OUT, TLS_CERT, TLS_KEY, TMDB_KEY, TMDB_TOKEN, TVDB_V3_KEY, TVDB_PIN, TVDB_APP_KEY
 """
 import json
 import os
@@ -27,6 +28,7 @@ E2E = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURE = os.environ["FIXTURE"]
 OUT = os.environ.get("OUT", "/out")
 TMDB_KEY = os.environ["TMDB_KEY"]
+TMDB_TOKEN = os.environ["TMDB_TOKEN"]  # v4 API Read Access Token, accepted as Bearer on v3 endpoints
 TVDB_V3_KEY = os.environ["TVDB_V3_KEY"]
 TVDB_PIN = os.environ["TVDB_PIN"]
 TVDB_APP_KEY = os.environ["TVDB_APP_KEY"]
@@ -34,6 +36,13 @@ V3_TOKEN, V4_TOKEN = "mock-tvdb-v3-token", "mock-tvdb-v4-token"
 
 with open(os.path.join(E2E, "mock", "data", FIXTURE + ".json")) as f:
     DATA = json.load(f)
+for patch in os.environ.get("PATCHES", "").split():
+    path = os.path.join(E2E, "mock", "data", patch + ".json")
+    if os.path.exists(path):
+        with open(path) as f:
+            for api, kinds in json.load(f).items():
+                for kind, entries in kinds.items():
+                    DATA.setdefault(api, {}).setdefault(kind, {}).update(entries)
 
 # UpdateTool tests a TMDB key with movie 550 on startup.
 DATA["tmdb"]["movie"].setdefault("550", "tt0137523")
@@ -103,23 +112,29 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- TMDB v3 ---
     def tmdb(self, method, path, query):
-        valid = query.get("api_key", [""])[0] == TMDB_KEY
+        bearer = self.headers.get("Authorization")
+        auth = "bearer" if bearer else "api_key"
+        valid = bearer == f"Bearer {TMDB_TOKEN}" if bearer else query.get("api_key", [""])[0] == TMDB_KEY
         if not valid:
-            return self.send(401, {"status_code": 7, "status_message": "Invalid API key: You must be granted a valid key."}, key_valid=False)
+            return self.send(401, {"status_code": 7, "status_message": "Invalid API key: You must be granted a valid key."}, key_valid=False, auth=auth)
         tm = DATA["tmdb"]
         if m := re.fullmatch(r"/3/movie/(\d+)", path):
             imdb = tm["movie"].get(m[1])
             if imdb:
-                return self.send(200, {"id": int(m[1]), "imdb_id": imdb, "title": f"TMDB movie {m[1]}"}, key_valid=True)
+                return self.send(200, {"id": int(m[1]), "imdb_id": imdb, "title": f"TMDB movie {m[1]}"}, key_valid=True, auth=auth)
         elif m := re.fullmatch(r"/3/tv/(\d+)/external_ids", path):
             imdb = tm["tv"].get(m[1])
             if imdb:
-                return self.send(200, {"id": int(m[1]), "imdb_id": imdb}, key_valid=True)
+                return self.send(200, {"id": int(m[1]), "imdb_id": imdb}, key_valid=True, auth=auth)
         elif m := re.fullmatch(r"/3/tv/(\d+)/season/(\d+)/episode/(\d+)/external_ids", path):
-            imdb = tm["episode"].get(f"{m[1]}/{m[2]}/{m[3]}")
-            if imdb:
-                return self.send(200, {"imdb_id": imdb}, key_valid=True)
-        self.send(404, {"status_code": 34, "status_message": "The resource you requested could not be found."}, key_valid=True)
+            key = f"{m[1]}/{m[2]}/{m[3]}"
+            imdb = tm["episode"].get(key)
+            episode_id = tm.get("episode_id", {}).get(key)
+            # Like TMDB: id is the episode's own TMDB id (only known for episodes from a patch), and an episode
+            # TMDB knows may have no IMDb id yet (imdb_id null)
+            if imdb or episode_id:
+                return self.send(200, {"id": episode_id, "imdb_id": imdb}, key_valid=True, auth=auth)
+        self.send(404, {"status_code": 34, "status_message": "The resource you requested could not be found."}, key_valid=True, auth=auth)
 
     # --- TVDB v3 ---
     def tvdb_v3(self, method, path, query):

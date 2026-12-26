@@ -31,6 +31,8 @@ runs=$(field runs); runs=${runs:-1}
 
 # Fake credentials, made up per run: they must never show up in any log.
 tmdb_key=$(openssl rand -hex 16)                  # 32 chars: TMDB v3 key
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+tmdb_token="eyJhbGciOiJIUzI1NiJ9.$(openssl rand 96 | b64url).$(openssl rand 32 | b64url)" # TMDB v4 API Read Access Token (a JWT)
 tvdb_v3_key=$(openssl rand -hex 16 | tr a-f A-F)  # 32 chars: legacy TVDB key (v3)
 tvdb_pin=$(openssl rand -hex 4 | tr a-f A-F)      # 8 chars: TVDB v4 PIN
 tvdb_app_key=17e55156-4eff-4a8b-950f-96f805e15878 # UpdateTool's TVDB v4 application key
@@ -68,7 +70,8 @@ docker run --rm --user "$uid" -v "$out/certs:/certs" --entrypoint bash "$image" 
 
 # --- The Plex database, built from the fixture with Plex's SQLite ---
 sql="/e2e/fixtures/$fixture.sql"
-for p in $(field patches | python3 -I -c 'import json,sys; t=sys.stdin.read().strip(); print(" ".join(json.loads(t)) if t else "")'); do
+patches=$(field patches | python3 -I -c 'import json,sys; t=sys.stdin.read().strip(); print(" ".join(json.loads(t)) if t else "")')
+for p in $patches; do
     sql="$sql /e2e/fixtures/$p.sql"
 done
 sql="$sql /e2e/fixtures/reset-ratings.sql"
@@ -90,8 +93,8 @@ alias_args=(); for h in "${hosts[@]}"; do alias_args+=(--network-alias "$h"); do
 docker run -d --name "$mock" --network "$net" "${alias_args[@]}" --user "$uid" \
     --sysctl net.ipv4.ip_unprivileged_port_start=0 \
     -v "$e2e:/e2e:ro" -v "$out/mock:/out" -v "$out/certs:/certs:ro" \
-    -e FIXTURE="$fixture" -e OUT=/out -e TLS_CERT=/certs/mock.pem -e TLS_KEY=/certs/mock.key \
-    -e TMDB_KEY="$tmdb_key" -e TVDB_V3_KEY="$tvdb_v3_key" -e TVDB_PIN="$tvdb_pin" -e TVDB_APP_KEY="$tvdb_app_key" \
+    -e FIXTURE="$fixture" -e PATCHES="$patches" -e OUT=/out -e TLS_CERT=/certs/mock.pem -e TLS_KEY=/certs/mock.key \
+    -e TMDB_KEY="$tmdb_key" -e TMDB_TOKEN="$tmdb_token" -e TVDB_V3_KEY="$tvdb_v3_key" -e TVDB_PIN="$tvdb_pin" -e TVDB_APP_KEY="$tvdb_app_key" \
     "$mock_image" python3 -I /e2e/mock/server.py >/dev/null
 for _ in $(seq 50); do
     docker logs "$mock" 2>&1 | grep -q "serving fixture" && break
@@ -107,6 +110,7 @@ done < <(python3 -I -c 'import json,sys; [print(f"{k}={v}") for k,v in json.load
 for k in $(field keys | python3 -I -c 'import json,sys; print(" ".join(json.loads(sys.stdin.read())))'); do
     case $k in
         tmdb) env_args+=(-e "TMDB_API_KEY=$tmdb_key") ;;
+        tmdb_v4) env_args+=(-e "TMDB_API_KEY=$tmdb_token") ;;
         tvdb_v3) env_args+=(-e "TVDB_API_KEY=$tvdb_v3_key") ;;
         tvdb_pin) env_args+=(-e "TVDB_API_KEY=$tvdb_pin") ;;
     esac
@@ -136,6 +140,6 @@ for run in $(seq "$runs"); do
 done
 docker logs "$mock" > "$out/mock.log" 2>&1
 
-python3 -I "$e2e/assert.py" "$e2e" "$scenario" "$out" "$tmdb_key" "$tvdb_v3_key" "$tvdb_pin" || status=1
+python3 -I "$e2e/assert.py" "$e2e" "$scenario" "$out" "$tmdb_key" "$tvdb_v3_key" "$tvdb_pin" "$tmdb_token" || status=1
 [ $status -eq 0 ] && echo "== $scenario: PASSED" || { echo "== $scenario: FAILED (logs in $out)"; tail -40 "$out/updatetool-run$runs.log"; }
 exit $status
