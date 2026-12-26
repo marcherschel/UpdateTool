@@ -30,7 +30,7 @@ defaults:
 jobs:
   # A pull request that only moves the update channel (VERSION, updatetool-gui/VERSION), as the
   # release workflows open after a release, needs no build: the release it points to already
-  # passed the whole suite. Skipping the rest lets "ci ok" pass right away, so those pull
+  # passed the whole suite. The automated dependency releases also add their CHANGELOG.md entry. Skipping the rest lets "ci ok" pass right away, so those pull
   # requests always auto-merge instead of waiting on e2e runs against the live IMDb.
   changes:
     name: Detect channel-only change
@@ -53,7 +53,8 @@ jobs:
           channel_only=false
           if [ "$EVENT" = pull_request ]; then
             files=$(git diff --name-only "$BASE...$HEAD")
-            if [ -n "$files" ] && ! grep -qvE '^(VERSION|updatetool-gui/VERSION)$' <<<"$files"; then
+            if [ -n "$files" ] && grep -qE '^(VERSION|updatetool-gui/VERSION)$' <<<"$files" &&
+               ! grep -qvE '^(VERSION|updatetool-gui/VERSION|CHANGELOG\.md)$' <<<"$files"; then
               channel_only=true
             fi
           fi

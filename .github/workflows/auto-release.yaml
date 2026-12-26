@@ -1,0 +1,64 @@
+name: auto-release
+
+# Weekly: if only Renovate updates that ship (jar or image) were merged since the last tool
+# release, start release-tool.yaml for a patch release. Its VERSION pull request also adds the
+# CHANGELOG.md entry "automated dependency updates only, no functional changes" with the list of
+# updates. Hand-made changes that ship are never released this way: they need hand-written notes,
+# so the run only lists them (hack/auto-release.sh has the rules).
+# A manual run can be a dry run that only prints the decision.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print the decision, start no release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  decide:
+    name: Release automated dependency updates
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # which pull request each commit came from
+      actions: write # start release-tool.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: hack/auto-release.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Start release-tool (patch)
+        if: steps.decide.outputs.release == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ steps.decide.outputs.changelog }}
+        run: |
+          running=$(gh run list --workflow release-tool.yaml --json status \
+            --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$running" -gt 0 ]; then
+            echo "release-tool is already running; trying again next week" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run release-tool.yaml --ref main -f bump=patch -f changelog="$CHANGELOG"
+          echo "Started release-tool.yaml (patch)" | tee -a "$GITHUB_STEP_SUMMARY"

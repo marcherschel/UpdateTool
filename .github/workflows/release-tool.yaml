@@ -16,6 +16,8 @@ name: release-tool
 # Docker Hub: repository variable DOCKERHUB_USERNAME and secret DOCKERHUB_TOKEN (a push token);
 # optional variable DOCKER_IMAGE (default mynttt/updatetool).
 # A manual run with input `tag` re-publishes an existing tag whose run failed (`bump` is ignored).
+# auto-release.yaml starts it weekly (bump patch, with a CHANGELOG entry) when only Renovate
+# updates were merged since the last release.
 
 on:
   workflow_dispatch:
@@ -33,6 +35,10 @@ on:
         description: "Publish without running the CI suite first"
         type: boolean
         default: false
+      changelog:
+        description: "Optional: CHANGELOG.md entry, added as '## X.Y.Z' by the VERSION pull request (auto-release.yaml passes one)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -316,4 +322,5 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.octo-sts.outputs.token }}
           VERSION: ${{ needs.plan.outputs.version }}
-        run: hack/update-channel.sh VERSION "$VERSION" "Release UpdateTool ${VERSION}"
+          CHANGELOG: ${{ inputs.changelog }}
+        run: hack/update-channel.sh VERSION "$VERSION" "Release UpdateTool ${VERSION}" "$CHANGELOG"

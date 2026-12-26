@@ -8,6 +8,7 @@
 - docker: the `linux/arm64` image is held to the same rule as `linux/amd64`: Plex's own SQLite must run in it or the image is not built, and turning it off needs `ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true` (arm64 used to bypass both)
 - added `ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true` to run with `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS` turned off, at the risk of corrupting the Plex database; it replaces the old bypass variable, which still works
 - CI: the image is built and the e2e suite runs on `linux/arm64` and `linux/arm/v7` too; Renovate keeps the bundled Plex version (`FLAVOUR`) current
+- releases: a weekly workflow cuts a patch release when only Renovate updates were merged since the last release; its changelog entry says so and lists them
 
 ## 3.1.0 (GUI 2.0.1)
 - added `MIN_VOTES` to only use IMDB ratings with a minimum number of votes, for all libraries or per library [[118](https://github.com/marcherschel/UpdateTool/issues/118)]
