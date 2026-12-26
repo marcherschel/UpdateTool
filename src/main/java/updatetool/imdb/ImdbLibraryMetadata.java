@@ -51,6 +51,13 @@ public class ImdbLibraryMetadata {
         return metadata.get(uuid);
     }
 
+    /** The season of a new agent episode, or the show of a season; null if it is not in the processed libraries. */
+    public ImdbMetadataResult getTvParent(ImdbMetadataResult result) {
+        if(result.parentId == null || result.parentId == 0)
+            return null;
+        return mapping.get(result.parentId);
+    }
+
     public String getFullQualifiedName(ImdbMetadataResult result) {
         if((result.seriesType == NewAgentSeriesType.EPISODE || result.seriesType == NewAgentSeriesType.SEASON) && result.parentId != 0) {
             var parent = result.parentId;

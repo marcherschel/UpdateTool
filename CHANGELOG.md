@@ -1,3 +1,10 @@
+## Unreleased
+- new Plex TV Show agent: shows and episodes that only have a TMDB id (everything Plex matched since it dropped TheTVDB on 2026-12-03) are now resolved through TMDB when `TMDB_API_KEY` is set [[141](https://github.com/marcherschel/UpdateTool/issues/141)]
+  - episodes are looked up by their show and Plex's season/episode numbers, and only accepted if TMDB answers with the same episode, so shows Plex numbers differently (DVD or absolute order) are skipped instead of getting another episode's rating
+  - episodes TMDB has no IMDB id for yet are tried again within 3 days
+- `TMDB_API_KEY` accepts the TMDB API Read Access Token (v4) as well as the API Key (v3)
+- TMDB rate limiting (HTTP 429) is waited out and retried; a rate limited movie was marked as having no IMDB id for 30 days before
+
 ## 3.1.0 (GUI 2.0.1)
 - added `MIN_VOTES` to only use IMDB ratings with a minimum number of votes, for all libraries or per library [[118](https://github.com/marcherschel/UpdateTool/issues/118)]
 - the IMDB entry of Plex's ratings list (shown by Plex Web 4.160+ next to Rotten Tomatoes and TMDB) now gets the same IMDB rating; it kept Plex's own, older value before

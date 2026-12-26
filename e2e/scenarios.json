@@ -124,5 +124,43 @@
     "keys": [],
     "expect": ["imdb-tag", "new-tv-agent"],
     "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
+  },
+  "tmdb-tv": {
+    "fixture": "mixed",
+    "patches": ["mixed-tmdb-tv"],
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": ["tmdb"],
+    "runs": 2,
+    "expect": ["imdb-tag", "new-tv-agent", "new-tv-agent-tmdb", "new-tv-agent-tmdb-fallback", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv"],
+    "no_requests_to": ["api.thetvdb.com", "api4.thetvdb.com"],
+    "no_requests_matching": ["^/3/tv/(1426151|1446245|1504966|2305155|2305156|2305157|87192|153247)/"],
+    "tmdb_auth": "api_key"
+  },
+  "tmdb-tv-v4-token": {
+    "fixture": "mixed",
+    "patches": ["mixed-tmdb-tv"],
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": ["tmdb_v4"],
+    "expect": ["imdb-tag", "new-tv-agent", "new-tv-agent-tmdb", "new-tv-agent-tmdb-fallback", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv"],
+    "no_requests_to": ["api.thetvdb.com", "api4.thetvdb.com"],
+    "no_requests_matching": ["^/3/tv/(1426151|1446245|1504966|2305155|2305156|2305157|87192|153247)/"],
+    "tmdb_auth": "bearer"
+  },
+  "tmdb-tv-with-tvdb": {
+    "fixture": "mixed",
+    "patches": ["mixed-tmdb-tv"],
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": ["tmdb", "tvdb_pin"],
+    "expect": ["imdb-tag", "new-tv-agent", "new-tv-agent-tmdb", "new-tv-agent-tmdb-fallback", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv", "tvdb-only", "new-tv-agent-tvdb", "legacy-tvdb"],
+    "no_requests_matching": ["^/3/tv/(1426151|1446245|1504966|2305155|2305156|2305157|87192|153247)/"],
+    "expect_requests": ["^/v4/episodes/4967498/extended$", "^/3/tv/57532/season/2/episode/3/external_ids$"]
+  },
+  "tmdb-tv-no-key": {
+    "fixture": "mixed",
+    "patches": ["mixed-tmdb-tv"],
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6"},
+    "keys": [],
+    "expect": ["imdb-tag", "new-tv-agent"],
+    "no_requests_to": ["api.themoviedb.org", "api.thetvdb.com", "api4.thetvdb.com"]
   }
 }

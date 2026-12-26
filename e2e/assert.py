@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the outcome of one e2e scenario (called by e2e/run.sh).
 
-Usage: assert.py <e2e dir> <scenario> <out dir> <tmdb key> <tvdb v3 key> <tvdb pin>
+Usage: assert.py <e2e dir> <scenario> <out dir> <tmdb key> <tvdb v3 key> <tvdb pin> <tmdb token>
 
 - Every item on an expected path got its IMDb rating (exactly the one in the real IMDb dataset
   UpdateTool downloaded) and the IMDb badge in extra_data. Every other item is exactly as before.
@@ -11,12 +11,15 @@ Usage: assert.py <e2e dir> <scenario> <out dir> <tmdb key> <tvdb v3 key> <tvdb p
   items keep their list as it was.
 - On a second run on the same /config, nothing changes and no item is looked up again.
 - The fake credentials appear nowhere: not in container output, not in UpdateTool's log files.
-- Hosts the scenario has no credentials for were never called.
+- Hosts the scenario has no credentials for were never called, and no path matched no_requests_matching.
+- Every pattern in expect_requests matched a request path (e.g. a provider that must have been tried).
+- With tmdb_auth set, every TMDB request authenticated that way ("api_key" or "bearer").
 """
 import collections
 import glob
 import json
 import os
+import re
 import sqlite3
 import sys
 
@@ -174,6 +177,15 @@ for r in requests:
         fail(f"UpdateTool sent an invalid credential to {r['host']}{r['path']}")
     if r["host"] in scenario.get("no_requests_to", []):
         fail(f"called {r['host']}{r['path']} without credentials for it")
+    for pattern in scenario.get("no_requests_matching", []):
+        if re.search(pattern, r["path"]):
+            fail(f"called {r['host']}{r['path']}, which must never be requested ({pattern})")
+    if r["host"] == "api.themoviedb.org" and scenario.get("tmdb_auth") and r.get("auth") != scenario["tmdb_auth"]:
+        fail(f"TMDB request {r['path']} authenticated with {r.get('auth')}, expected {scenario['tmdb_auth']}")
+
+for pattern in scenario.get("expect_requests", []):
+    if not any(re.search(pattern, r["path"]) for r in requests):
+        fail(f"no request matched {pattern}, although the scenario expects one")
 
 # No secret in any output UpdateTool produced.
 logs = glob.glob(os.path.join(out, "updatetool-run*.log")) + glob.glob(os.path.join(out, "config", "**", "*.log"), recursive=True)
