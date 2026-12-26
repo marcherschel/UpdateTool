@@ -6,7 +6,7 @@
 - TMDB rate limiting (HTTP 429) is waited out and retried; a rate limited movie was marked as having no IMDB id for 30 days before
 - docker: new `linux/arm/v7` (32-bit ARM) image; it runs BellSoft Liberica JRE 25, as Temurin has no 32-bit ARM build of Java 25
 - docker: the `linux/arm64` image is held to the same rule as `linux/amd64`: Plex's own SQLite must run in it or the image is not built, and turning it off needs `ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true` (arm64 used to bypass both)
-- added `ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true` to run with `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS` turned off, at the risk of corrupting the Plex database; it replaces the old bypass variable, which still works
+- added `ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true` to write through UpdateTool's bundled JDBC driver (vanilla SQLite) instead of Plex's own SQLite binary with its custom extensions, at the risk of corrupting the Plex database; it replaces the old bypass variable, which still works
 - CI: the image is built and the e2e suite runs on `linux/arm64` and `linux/arm/v7` too; Renovate keeps the bundled Plex version (`FLAVOUR`) current
 - releases: a weekly workflow cuts a patch release when only Renovate updates were merged since the last release; its changelog entry says so and lists them
 

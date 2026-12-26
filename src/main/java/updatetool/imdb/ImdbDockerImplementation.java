@@ -78,7 +78,7 @@ public class ImdbDockerImplementation extends Implementation {
             // HACK_TO_BYPASS_THIS_ON_ARM_BUILDS (any value) is the old, undocumented name of ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true and still works.
             if(!"true".equalsIgnoreCase(System.getenv("ALLOW_WRITES_WITHOUT_PLEX_SQLITE")) && System.getenv("HACK_TO_BYPASS_THIS_ON_ARM_BUILDS") == null) {
                 Logger.error("You have started UpdateTool without the environment variable USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS set to Plex's SQLite binary. Because of database corruption issues in the past it is no longer allowed to run UpdateTool that way.");
-                Logger.error("To write with UpdateTool's own SQLite anyway, at the risk of corrupting the Plex database, set ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true.");
+                Logger.error("To write through UpdateTool's bundled JDBC driver (vanilla SQLite, without Plex's custom extensions) instead of Plex's own SQLite binary anyway, at the risk of corrupting the Plex database, set ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true.");
                 Logger.error("More information here: https://github.com/marcherschel/UpdateTool/wiki/FAQ:-Database-Corruption-Issues");
                 System.exit(-1);
             }
