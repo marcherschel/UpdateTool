@@ -5,6 +5,8 @@ name: ci
 on:
   push:
     branches: [main]
+    # Docs-only pushes need no build. Pull requests still run, so "ci ok" can report (see changes).
+    paths-ignore: ["**.md"]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -27,16 +29,18 @@ defaults:
     shell: bash
 
 jobs:
-  # A pull request that only moves the update channel (VERSION, updatetool-gui/VERSION), as the
-  # release workflows open after a release, needs no build: the release it points to already
-  # passed the whole suite. Skipping the rest lets "ci ok" pass right away, so those pull
-  # requests always auto-merge instead of waiting on e2e runs against the live IMDb.
+  # Some pull requests need no build, and skipping the rest lets "ci ok" pass right away:
+  # - ones that only move the update channel (VERSION, updatetool-gui/VERSION), as the release
+  #   workflows open after a release: the release they point to already passed the whole suite,
+  #   so they always auto-merge instead of waiting on e2e runs against the live IMDb;
+  # - ones that only touch markdown (README, CHANGELOG, ...), which no build step reads.
+  # A pull request mixing either with anything else runs everything.
   changes:
-    name: Detect channel-only change
+    name: Detect changes that need no build
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
-      channel_only: ${{ steps.decide.outputs.channel_only }}
+      skip_build: ${{ steps.decide.outputs.skip_build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -49,20 +53,20 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          channel_only=false
+          skip_build=false
           if [ "$EVENT" = pull_request ]; then
             files=$(git diff --name-only "$BASE...$HEAD")
-            if [ -n "$files" ] && ! grep -qvE '^(VERSION|updatetool-gui/VERSION)$' <<<"$files"; then
-              channel_only=true
+            if [ -n "$files" ] && ! grep -qvE '^(VERSION|updatetool-gui/VERSION|.*\.md)$' <<<"$files"; then
+              skip_build=true
             fi
           fi
-          echo "channel_only=${channel_only}" >> "$GITHUB_OUTPUT"
-          echo "channel-only change: ${channel_only}"
+          echo "skip_build=${skip_build}" >> "$GITHUB_OUTPUT"
+          echo "change needs no build: ${skip_build}"
 
   build:
     name: Build and unit tests
     needs: changes
-    if: needs.changes.outputs.channel_only != 'true'
+    if: needs.changes.outputs.skip_build != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -116,7 +120,7 @@ jobs:
   image:
     name: Docker image
     needs: changes
-    if: needs.changes.outputs.channel_only != 'true'
+    if: needs.changes.outputs.skip_build != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -144,7 +148,7 @@ jobs:
   e2e-scenarios:
     name: e2e scenarios
     needs: changes
-    if: needs.changes.outputs.channel_only != 'true'
+    if: needs.changes.outputs.skip_build != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
@@ -217,9 +221,9 @@ jobs:
     steps:
       - env:
           CHANGES: ${{ needs.changes.result }}
-          CHANNEL_ONLY: ${{ needs.changes.outputs.channel_only }}
+          SKIP_BUILD: ${{ needs.changes.outputs.skip_build }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           [ "$CHANGES" = success ] || { echo "change detection did not succeed"; exit 1; }
-          if [ "$CHANNEL_ONLY" = true ]; then echo "channel-only change: nothing to build"; exit 0; fi
+          if [ "$SKIP_BUILD" = true ]; then echo "change needs no build: nothing to build"; exit 0; fi
           for r in $RESULTS; do [ "$r" = success ] || { echo "a required job did not succeed: $RESULTS"; exit 1; }; done
