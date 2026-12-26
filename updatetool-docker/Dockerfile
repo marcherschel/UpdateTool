@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
-# Multi-arch image (linux/amd64, linux/arm64). Build from the repository root:
+# Multi-arch image (linux/amd64, linux/arm64, linux/arm/v7). Build from the repository root:
 #   docker buildx build -f updatetool-docker/Dockerfile --build-arg VERSION=X.Y.Z .
 # The jar is built from source here, so the image's SBOM and provenance describe what it runs.
 
@@ -24,7 +24,25 @@ WORKDIR /usr/app
 COPY FLAVOUR docker-shared/plexSqliteBinaries.sh ./
 RUN ./plexSqliteBinaries.sh "$(cat FLAVOUR)"
 
-FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
+# The Java 25 runtime per target architecture (TARGETARCH); only the one being built is pulled.
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime-amd64
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime-arm64
+# linux/arm/v7: Temurin has no 32-bit ARM build of Java 21+, and Debian's openjdk-25 on armhf is
+# Hotspot Zero (interpreter only). BellSoft's Liberica JRE 25 for armhf has the JIT. Its armhf
+# package still depends on the pre-time_t-transition library names (libasound2, ...), which only
+# bookworm has.
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS runtime-arm
+COPY docker-shared/bellsoft-archive-key.asc /etc/apt/keyrings/bellsoft.asc
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && echo "deb [signed-by=/etc/apt/keyrings/bellsoft.asc] https://apt.bell-sw.com/ stable main" > /etc/apt/sources.list.d/bellsoft.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends bellsoft-java25-runtime \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s "$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" /opt/java
+ENV JAVA_HOME=/opt/java
+
+FROM runtime-${TARGETARCH}
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="UpdateTool" \

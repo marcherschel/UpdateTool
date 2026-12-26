@@ -1,9 +1,15 @@
 ## Unreleased
+- fixed episodes of the legacy TheTVDB agent resolved through the TVDB v4 API sometimes getting no IMDB rating: once a season's episodes were looked up, the other episodes of that season took the TVDB episode id for an IMDB id
 - new Plex TV Show agent: shows and episodes that only have a TMDB id (everything Plex matched since it dropped TheTVDB on 2026-12-03) are now resolved through TMDB when `TMDB_API_KEY` is set [[141](https://github.com/marcherschel/UpdateTool/issues/141)]
   - episodes are looked up by their show and Plex's season/episode numbers, and only accepted if TMDB answers with the same episode, so shows Plex numbers differently (DVD or absolute order) are skipped instead of getting another episode's rating
   - episodes TMDB has no IMDB id for yet are tried again within 3 days
 - `TMDB_API_KEY` accepts the TMDB API Read Access Token as well as the API Key (both give access to the same data)
 - TMDB rate limiting (HTTP 429) is waited out and retried; a rate limited movie was marked as having no IMDB id for 30 days before
+- docker: new `linux/arm/v7` (32-bit ARM) image; it runs BellSoft Liberica JRE 25, as Temurin has no 32-bit ARM build of Java 25
+- docker: the `linux/arm64` image is held to the same rule as `linux/amd64`: Plex's own SQLite must run in it or the image is not built, and turning it off needs `ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true` (arm64 used to bypass both)
+- added `ALLOW_WRITES_WITHOUT_PLEX_SQLITE=true` to write through UpdateTool's bundled JDBC driver (vanilla SQLite) instead of Plex's own SQLite binary with its custom extensions, at the risk of corrupting the Plex database; it replaces the old bypass variable, which still works
+- CI: the image is built and the e2e suite runs on `linux/arm64` and `linux/arm/v7` too; Renovate keeps the bundled Plex version (`FLAVOUR`) current
+- releases: a weekly workflow cuts a patch release when only Renovate updates were merged since the last release; its changelog entry says so and lists them
 
 ## 3.1.0 (GUI 2.0.1)
 - added `MIN_VOTES` to only use IMDB ratings with a minimum number of votes, for all libraries or per library [[118](https://github.com/marcherschel/UpdateTool/issues/118)]

@@ -40,6 +40,13 @@
       "description": "JUnit artifacts are one release.",
       "matchPackageNames": ["org.junit:**", "org.junit.jupiter:**", "org.junit.platform:**"],
       "groupName": "junit"
+    },
+    {
+      "description": "Plex Media Server in FLAVOUR (the .deb the bundled Plex SQLite comes from). The regex versioning accepts only plain 'X.Y.Z.BUILD-hash' tags, so the per-architecture tags ('...-amd64', '-arm64', '-armhf') and channel tags ('latest', 'beta', 'plexpass') are never proposed. No digest pinning: FLAVOUR holds a plain version. Merges itself once CI (amd64, arm64, arm/v7 image builds and e2e) is green.",
+      "matchPackageNames": ["plexinc/pms-docker"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-[0-9a-f]+$",
+      "pinDigests": false,
+      "automerge": true
     }
   ],
   "customManagers": [
@@ -50,6 +57,14 @@
       "matchStrings": [
         "#\\s*renovate:\\s*datasource=(?<datasource>[^\\s]+)\\s+depName=(?<depName>[^\\s]+)\\n[A-Za-z_]+=[^\\s:@]+:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Plex Media Server version in FLAVOUR, looked up in the plexinc/pms-docker tags",
+      "managerFilePatterns": ["/^FLAVOUR$/"],
+      "matchStrings": ["^(?<currentValue>\\d+\\.\\d+\\.\\d+\\.\\d+-[0-9a-f]+)\\s*$"],
+      "depNameTemplate": "plexinc/pms-docker",
+      "datasourceTemplate": "docker"
     }
   ]
 }

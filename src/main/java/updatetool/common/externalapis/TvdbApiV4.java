@@ -258,12 +258,8 @@ public class TvdbApiV4 extends AbstractApi implements TvdbApi {
             return;
         }
 
-        var legacyLookup = legacyMapping.lookup(result.extractedId);
-        if(legacyLookup != null) {
-            result.imdbId = legacyLookup;
-            result.resolved = true;
-            return;
-        }
+        // legacyMapping maps legacy (v3) paths to TVDB v4 ids, never to IMDB ids: a mapped episode
+        // still needs its own lookup (resolveLegacyLookup), whose result lands in the cache above.
 
         var blacklist = result.type == LibraryType.MOVIE ? blacklistMovie : this.blacklist;
         if(blacklist.lookup(result.extractedId) != null) {
