@@ -2,6 +2,8 @@
 
 A tool to update the IMDB ratings for Plex libraries that contain movies via the IMDB, TMDB and TVDB agents.
 
+For any questions regarding configuration just point an agent ar this repository + your question. They'll usually figure it out! 🙂‍↕️ 
+
 [![CI](https://github.com/marcherschel/UpdateTool/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/marcherschel/UpdateTool/actions/workflows/ci.yaml?query=branch%3Amain)
 [![UpdateTool release](https://img.shields.io/github/v/release/marcherschel/UpdateTool?filter=!g*&label=UpdateTool)](https://github.com/marcherschel/UpdateTool/releases/latest)
 [![GUI release](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmarcherschel%2FUpdateTool%2Fmain%2Fupdatetool-gui%2FVERSION&query=%24&label=GUI&prefix=v&color=blue)](https://github.com/marcherschel/UpdateTool/releases?q=GUI)
