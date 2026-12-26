@@ -341,7 +341,6 @@ public class ImdbDatabaseSupport {
                     var item = items.get(idx-1);
                     Double d = isNewAgent ? item.audienceRating : item.rating;
 
-                    //TODO: hotfix, investigate further only happened to one person over the entire tool lifetime
                     if(d == null) {
                         Logger.error("Null value encountered. Should not be possible. Skipping entry to not crash tool. Contact maintainer with this dump: " + Objects.toString(item));
                         return null;
@@ -456,7 +455,6 @@ public class ImdbDatabaseSupport {
                 for(var item : items) {
                     Double d = isNewAgent ? item.audienceRating : item.rating;
 
-                    //TODO: hotfix, investigate further only happened to one person over the entire tool lifetime
                     if(d == null) {
                         Logger.error("Null value encountered. Should not be possible. Skipping entry to not crash tool. Contact maintainer with this dump: " + Objects.toString(item));
                         continue;
