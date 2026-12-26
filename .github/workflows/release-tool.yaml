@@ -3,8 +3,9 @@ name: release-tool
 # Tool release, started by hand: Actions -> release-tool -> Run workflow (on main) with the kind
 # of release. The version is never typed by hand (hack/next-version.sh tool). The CI suite runs on
 # the main commit; only when it passes is the bare tag X.Y.Z created on that commit. It publishes:
-#   docker.io/<DOCKER_IMAGE>:X.Y.Z and :latest           linux/amd64 + linux/arm64, with SBOM and
-#                                                       provenance attestations, cosign signature
+#   docker.io/<DOCKER_IMAGE>:X.Y.Z and :latest           linux/amd64 + linux/arm64 + linux/arm/v7,
+#                                                       with SBOM and provenance attestations,
+#                                                       cosign signature
 #   GitHub release X.Y.Z   UpdateTool-X.Y.Z.jar (provenance + SBOM attestations), its SBOMs
 #                          (.spdx.json, .cdx.json), SHA256SUMS, SHA256SUMS.sigstore.json and the
 #                          provenance bundle UpdateTool-X.Y.Z.intoto.jsonl
@@ -116,7 +117,8 @@ jobs:
         (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && inputs.skip_tests)) &&
         (needs.tag.result == 'success' || (needs.tag.result == 'skipped' && needs.plan.outputs.create_tag != 'true')) }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # arm64 and arm/v7 are built under QEMU here.
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write # attestations
@@ -183,13 +185,13 @@ jobs:
           registry: docker.io
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Build and push linux/amd64 + linux/arm64
+      - name: Build and push linux/amd64 + linux/arm64 + linux/arm/v7
         id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: updatetool-docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
           tags: |
             ${{ env.IMAGE }}:${{ env.VERSION }}

@@ -89,7 +89,7 @@ In my library with 1800 movies it transformed entries for 698 items and 1000+ en
 
 # Docker
 
-Docker is on [dockerhub](https://hub.docker.com/r/mynttt/updatetool) (`linux/amd64`, `linux/arm64`). Every release image comes with an SBOM, build provenance and a cosign signature, see [Verifying a release](#verifying-a-release).
+Docker is on [dockerhub](https://hub.docker.com/r/mynttt/updatetool) (`linux/amd64`, `linux/arm64`, `linux/arm/v7`). Every release image comes with an SBOM, build provenance and a cosign signature, see [Verifying a release](#verifying-a-release).
 
 ## Environment Variables Guide
 
