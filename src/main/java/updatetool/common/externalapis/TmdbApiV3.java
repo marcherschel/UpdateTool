@@ -47,7 +47,7 @@ public class TmdbApiV3 extends AbstractApi implements TmdbApi {
         this.cacheEpisode = cacheEpisode;
         this.blacklistEpisode = blacklistEpisode;
 
-        Logger.info("Testing TMDB {}: {}", bearer ? "API Read Access Token (v4, used on v3 endpoints)" : "API key (v3)", Redact.secret(apiKey));
+        Logger.info("Testing TMDB {}: {}", bearer ? "API Read Access Token" : "API key", Redact.secret(apiKey));
         try {
             var response = tmdbId2imdbId("550");
             if(response.statusCode() != 200) {
@@ -142,7 +142,7 @@ public class TmdbApiV3 extends AbstractApi implements TmdbApi {
                 200, handlerEpisode, 404, handlerEpisode404, 429, rateLimited())), "TMDB API (TV Show Episode) (v3)", 3);
     }
 
-    /** The v4 API Read Access Token is a JWT; a v3 API key is 32 hex characters. */
+    /** The API Read Access Token is a JWT; an API key is 32 hex characters. Both give access to the same v3 endpoints. */
     private static boolean isReadAccessToken(String key) {
         return key.startsWith("eyJ") && key.chars().filter(c -> c == '.').count() == 2;
     }
@@ -301,6 +301,6 @@ public class TmdbApiV3 extends AbstractApi implements TmdbApi {
 
     @Override
     public ApiVersion version() {
-        return bearer ? ApiVersion.TMDB_V4 : ApiVersion.TMDB_V3;
+        return ApiVersion.TMDB_V3;
     }
 }
