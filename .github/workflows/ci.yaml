@@ -115,46 +115,6 @@ jobs:
       - name: Check that the GUI starts and its runtime runs UpdateTool
         run: xvfb-run -a packaging/smoke-test.sh build/libs/UpdateTool-*.jar
 
-  # The image is built and e2e-tested on every architecture it is released for, so a Plex SQLite
-  # (FLAVOUR) or Java runtime that does not work on one of them fails here, before any release.
-  # amd64 and arm64 run natively; arm/v7 (32-bit) runs under QEMU on an amd64 runner.
-  image:
-    name: Docker image (${{ matrix.platform.name }})
-    needs: changes
-    if: needs.changes.outputs.channel_only != 'true'
-    runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: ${{ matrix.platform.qemu && 45 || 20 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        platform:
-          - { name: amd64, docker: linux/amd64, runner: ubuntu-26.04 }
-          - { name: arm64, docker: linux/arm64, runner: ubuntu-24.04-arm }
-          - { name: armv7, docker: linux/arm/v7, runner: ubuntu-26.04, qemu: true }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: matrix.platform.qemu
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: updatetool-docker/Dockerfile
-          platforms: ${{ matrix.platform.docker }}
-          tags: updatetool:e2e
-          outputs: type=docker,dest=${{ runner.temp }}/image.tar
-          cache-from: type=gha,scope=image-${{ matrix.platform.name }}
-          cache-to: type=gha,scope=image-${{ matrix.platform.name }},mode=max
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: image-${{ matrix.platform.name }}
-          path: ${{ runner.temp }}/image.tar
-          if-no-files-found: error
-          retention-days: 3
-
   e2e-scenarios:
     name: e2e scenarios
     needs: changes
@@ -168,73 +128,45 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # The scenarios in shards of at most 14: one runner per shard (and architecture) instead of
-      # one per scenario. They are dealt out round-robin, so the shards differ by one scenario at
-      # most (17 scenarios: 9 + 8, not 14 + 3).
+      # The scenarios in shards of at most 14: one runner per shard (and platform) instead of one
+      # per scenario. They are dealt out round-robin, so the shards differ by one scenario at most
+      # (21 scenarios: 11 + 10, not 14 + 7).
       - id: list
         run: |
           echo "list=$(e2e/run.sh --list | jq -Rnc '[inputs] | length as $len | (($len + 13) / 14 | floor) as $k
             | [range(0; $k) as $i | [.[range($i; $len; $k)]]]
             | length as $n | to_entries | map({name: "shard \(.key + 1)/\($n)", scenarios: (.value | join(" "))})')" >> "$GITHUB_OUTPUT"
 
-  # Each scenario runs UpdateTool in the image against a Plex database built from
-  # e2e/fixtures, with TMDB/TVDB mocked through Docker DNS aliases and the real IMDb.
-  # A shard runs its scenarios one after another and fails if any of them fails.
-  e2e:
-    name: e2e ${{ matrix.platform.name }} (${{ matrix.shard.name }})
-    needs: [image, e2e-scenarios]
-    runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: ${{ matrix.platform.qemu && 120 || 30 }}
+  # The image is built and e2e-tested on every platform it is released for, so a Plex SQLite
+  # (FLAVOUR) or Java runtime that does not work on one of them fails here, before any release.
+  # amd64 and arm64 run natively; arm/v7 (32-bit) runs under QEMU on an amd64 runner. Each
+  # platform is its own e2e-platform.yaml run, so its e2e shards start as soon as its own image
+  # is built instead of waiting for the slowest platform.
+  platform:
+    name: ${{ matrix.platform.name }}
+    needs: [changes, e2e-scenarios]
+    if: needs.changes.outputs.channel_only != 'true'
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.e2e-scenarios.outputs.list) }}
         platform:
-          - { name: amd64, runner: ubuntu-26.04 }
-          - { name: arm64, runner: ubuntu-24.04-arm }
-          - { name: armv7, runner: ubuntu-26.04, qemu: true }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: matrix.platform.qemu
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: image-${{ matrix.platform.name }}
-          path: ${{ runner.temp }}
-      - run: docker load -i "$RUNNER_TEMP/image.tar"
-      - name: Run scenarios
-        env:
-          SCENARIOS: ${{ matrix.shard.scenarios }}
-        run: |
-          failed=()
-          for scenario in $SCENARIOS; do
-            echo "::group::$scenario"
-            e2e/run.sh "$scenario" updatetool:e2e || failed+=("$scenario")
-            echo "::endgroup::"
-          done
-          if [ ${#failed[@]} -gt 0 ]; then
-            for scenario in "${failed[@]}"; do echo "::error title=e2e scenario failed::$scenario"; done
-            exit 1
-          fi
-      - name: Upload logs
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-${{ matrix.platform.name }}-shard-${{ strategy.job-index }}
-          path: |
-            e2e/out/*/*.log
-            e2e/out/*/*.jsonl
-            e2e/out/*/config/*.log
-          retention-days: 7
+          - { name: amd64, docker: linux/amd64, runner: ubuntu-26.04, qemu: false }
+          - { name: arm64, docker: linux/arm64, runner: ubuntu-24.04-arm, qemu: false }
+          - { name: armv7, docker: linux/arm/v7, runner: ubuntu-26.04, qemu: true }
+    uses: ./.github/workflows/e2e-platform.yaml
+    with:
+      ref: ${{ inputs.ref }}
+      name: ${{ matrix.platform.name }}
+      docker: ${{ matrix.platform.docker }}
+      runner: ${{ matrix.platform.runner }}
+      qemu: ${{ matrix.platform.qemu }}
+      shards: ${{ needs.e2e-scenarios.outputs.list }}
 
   # One check to require on main, whatever the scenario matrix contains.
   ci-ok:
     name: ci ok
     if: always()
-    needs: [changes, build, gui-standalone, image, e2e]
+    needs: [changes, build, gui-standalone, platform]
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
