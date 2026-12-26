@@ -113,12 +113,20 @@ jobs:
       - name: Check that the GUI starts and its runtime runs UpdateTool
         run: xvfb-run -a packaging/smoke-test.sh build/libs/UpdateTool-*.jar
 
+  # The image is built and e2e-tested natively on both architectures it is released for, so a
+  # Plex SQLite (FLAVOUR) that does not run on one of them fails here, before any release.
   image:
-    name: Docker image
+    name: Docker image (${{ matrix.arch }})
     needs: changes
     if: needs.changes.outputs.channel_only != 'true'
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-26.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,14 +137,14 @@ jobs:
         with:
           context: .
           file: updatetool-docker/Dockerfile
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           tags: updatetool:e2e
           outputs: type=docker,dest=${{ runner.temp }}/image.tar
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,scope=image-${{ matrix.arch }},mode=max
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: image
+          name: image-${{ matrix.arch }}
           path: ${{ runner.temp }}/image.tar
           if-no-files-found: error
           retention-days: 3
@@ -154,24 +162,30 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # The scenarios in shards of 8: one runner per shard instead of one per scenario.
+      # The scenarios in shards of at most 14: one runner per shard (and architecture) instead of
+      # one per scenario. They are dealt out round-robin, so the shards differ by one scenario at
+      # most (17 scenarios: 9 + 8, not 14 + 3).
       - id: list
         run: |
-          echo "list=$(e2e/run.sh --list | jq -Rnc '[inputs] | [range(0; length; 8) as $i | .[$i:$i+8]]
+          echo "list=$(e2e/run.sh --list | jq -Rnc '[inputs] | length as $len | (($len + 13) / 14 | floor) as $k
+            | [range(0; $k) as $i | [.[range($i; $len; $k)]]]
             | length as $n | to_entries | map({name: "shard \(.key + 1)/\($n)", scenarios: (.value | join(" "))})')" >> "$GITHUB_OUTPUT"
 
   # Each scenario runs UpdateTool in the image against a Plex database built from
   # e2e/fixtures, with TMDB/TVDB mocked through Docker DNS aliases and the real IMDb.
   # A shard runs its scenarios one after another and fails if any of them fails.
   e2e:
-    name: e2e (${{ matrix.shard.name }})
+    name: e2e ${{ matrix.platform.arch }} (${{ matrix.shard.name }})
     needs: [image, e2e-scenarios]
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.e2e-scenarios.outputs.list) }}
+        platform:
+          - { arch: amd64, runner: ubuntu-26.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -179,7 +193,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: image
+          name: image-${{ matrix.platform.arch }}
           path: ${{ runner.temp }}
       - run: docker load -i "$RUNNER_TEMP/image.tar"
       - name: Run scenarios
@@ -200,7 +214,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-shard-${{ strategy.job-index }}
+          name: e2e-${{ matrix.platform.arch }}-shard-${{ strategy.job-index }}
           path: |
             e2e/out/*/*.log
             e2e/out/*/*.jsonl

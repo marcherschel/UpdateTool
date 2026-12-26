@@ -31,8 +31,6 @@ rm -rf Resources etc lib/dri
 OUTPUT=$(echo "select sqlite_version();" | "./Plex SQLite" || true)
 if [[ "$OUTPUT" == "3"* ]]; then
     echo "PLEX_SQLITE_DEPLOYED @ ${PWD} (SQLite ${OUTPUT})"
-elif [[ "$D_OS_ARCH" == "arm64" || "$D_OS_ARCH" == "armhf" ]]; then
-    echo "PLEX_SQLITE_DEPLOYMENT_ERROR, bypassed on ${D_OS_ARCH}: ${OUTPUT}"
 else
     echo "PLEX_SQLITE_DEPLOYMENT_ERROR: ${OUTPUT}"
     exit 1

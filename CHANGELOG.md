@@ -1,3 +1,7 @@
+## Unreleased
+- docker: the `linux/arm64` image is held to the same rule as `linux/amd64`: Plex's own SQLite must run in it or the image is not built, and `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS=false` is refused unless `HACK_TO_BYPASS_THIS_ON_ARM_BUILDS` is set (arm64 used to bypass both)
+- CI: the image is built and the e2e suite runs on `linux/arm64` too; Renovate keeps the bundled Plex version (`FLAVOUR`) current on minor and patch releases
+
 ## 3.1.0 (GUI 2.0.1)
 - added `MIN_VOTES` to only use IMDB ratings with a minimum number of votes, for all libraries or per library [[118](https://github.com/marcherschel/UpdateTool/issues/118)]
 - the IMDB entry of Plex's ratings list (shown by Plex Web 4.160+ next to Rotten Tomatoes and TMDB) now gets the same IMDB rating; it kept Plex's own, older value before
