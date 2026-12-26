@@ -48,7 +48,8 @@ For any questions regarding configuration just point an agent at this repository
 > [!TIP]
 > The **new Plex TV Show agent** is now the default for Plex libraries.  
 >
-> This tool supports the new agent, but fallback support is limited — it currently only works with **TVDB v4** and not **TMDB v3**.  
+> This tool supports the new agent. Shows and episodes without an IMDb id are resolved through **TVDB v4** or **TMDB** (`TMDB_API_KEY`). Plex dropped TheTVDB on 2026-12-03, so new shows and episodes only carry TMDB ids: set `TMDB_API_KEY` to rate them.  
+> An episode is only resolved through TMDB if Plex and TMDB number it the same way (checked against the episode's TMDB id); episodes of shows in DVD or absolute order may stay unrated instead of getting another episode's rating.  
 >
 > To enable processing of libraries that use the new agent, you must explicitly opt in. Otherwise, those libraries will be skipped.  
 >
@@ -98,7 +99,7 @@ Name | Description
 `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS`|Allows to use the non-standard Plex SQLite3 version that diverged so strongly from the vanilla flavour that write operations with vanilla SQLite3 can cause database corruptions! Set this to `true` in the docker when using a version >= 1.6.0! This is the only way to be safe from corruptions as Plex continues to diverge from compatibility with vanilla SQLite3! If you're not using a docker version make sure that this points to the `Plex Media Server/Plex SQLite` binary that is located in the main Plex folder next to the `Plex Media Server` executable.
 `ALLOW_WRITES_WITHOUT_PLEX_SQLITE`|Set to `true` to run with `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS` turned off: UpdateTool then writes with its own SQLite, which can corrupt the Plex database. Without it, UpdateTool refuses to start without Plex's SQLite.
 `OVERRIDE_DATABASE_LOCATION`|Overrides the path where UpdateTool looks for the Plex database. The database needs to be contained in this folder. Useful if a docker container uses a volume and a different path structure. ([more here](#override-the-database-location))
-`TMDB_API_KEY`|Enables TMDB Movie/Series library processing
+`TMDB_API_KEY`|Enables TMDB Movie/Series library processing and TMDB resolution for the new TV Show agent. Accepts either the API Key or the API Read Access Token from [your TMDB API settings](https://www.themoviedb.org/settings/api): both give access to the same data, use whichever you have
 `TVDB_API_KEY`|Enables TVDB Series library processing using either the v3 legacy key or the v4 pin
 `UNLOCK_FOR_NEW_TV_AGENT`|Opt-in for libraries using the new TV Show agent. All libraries that are opted-in this way will have their ratings changed to IMDB ratings by this tool ([more here](#opt-in-for-libraries-using-the-new-tv-show-agent))
 `IGNORE_LIBS`|Ignore libraries with certain IDs ([more here](#Ignore-libraries-from-being-updated))

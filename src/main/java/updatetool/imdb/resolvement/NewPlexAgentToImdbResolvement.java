@@ -92,15 +92,52 @@ public class NewPlexAgentToImdbResolvement implements AgentResolvementStrategy<I
             return false;
         }
 
-        //TODO: TMDB v3 API is incapable of resolving this at the moment
-        if(toResolve.type == LibraryType.SERIES && fallbackTmdb.getVersion() == ApiVersion.TMDB_V3)
-            return false;
+        // New agent TV tags hold bare TMDB ids of the item's own level (show, season or episode id): never resolve them like legacy guids.
+        if(toResolve.type == LibraryType.SERIES) {
+            String tmdbId = ImdbUtility.extractId(ImdbUtility.NUMERIC, candidate);
+            if(tmdbId == null || toResolve.seriesType == null)
+                return false;
+
+            switch(toResolve.seriesType) {
+                case SERIES:
+                    return fallbackTmdb.resolveNewAgentShow(toResolve, tmdbId);
+                case EPISODE:
+                    return fallbackTmdbEpisode(toResolve, tmdbId);
+                default:
+                    // Seasons: IMDB has no season ratings
+                    return false;
+            }
+        }
 
         String oldGuid = toResolve.guid;
         toResolve.guid = candidate;
         boolean success = fallbackTmdb.resolve(toResolve);
         toResolve.guid = oldGuid;
         return success;
+    }
+
+    private boolean fallbackTmdbEpisode(ImdbMetadataResult episode, String episodeId) {
+        var season = metadata.getTvParent(episode);
+        var show = season == null ? null : metadata.getTvParent(season);
+
+        if(show == null || episode.index == null || season.index == null) {
+            Logger.debug("TMDB: Episode {} has no season/show with numbers in the library. Cannot look it up on TMDB.", metadata.getFullQualifiedName(episode));
+            return false;
+        }
+
+        String showIds = cache.lookup(show.guid);
+        String showId = showIds == null ? null : Arrays.stream(showIds.split("\\|"))
+                .filter(c -> c.startsWith("tmdb://"))
+                .map(c -> ImdbUtility.extractId(ImdbUtility.NUMERIC, c))
+                .filter(Objects::nonNull)
+                .findFirst().orElse(null);
+
+        if(showId == null) {
+            Logger.debug("TMDB: Show of episode {} has no TMDB id. Cannot look it up on TMDB.", metadata.getFullQualifiedName(episode));
+            return false;
+        }
+
+        return fallbackTmdb.resolveNewAgentEpisode(episode, showId, season.index, episode.index, episodeId);
     }
 
     private boolean fallbackTvdb(ImdbMetadataResult toResolve, String candidate) {

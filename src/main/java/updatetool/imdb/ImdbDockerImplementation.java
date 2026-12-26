@@ -127,8 +127,8 @@ public class ImdbDockerImplementation extends Implementation {
             Logger.info("No TMDB API key detected. Will not process TMDB backed Movie and TV Series libraries and TMDB orphans.");
             capabilities.remove(Capabilities.TMDB);
         } else {
-            //TODO: switch between v3/v4
-            new TmdbApiV3(apikeyTmdb, null, null, null, null);
+            apikeyTmdb = apikeyTmdb.trim();
+            new TmdbApiV3(apikeyTmdb, null, null, null, null, null, null);
             Logger.info("TMDB API key enabled TMDB <=> IMDB matching. Will process TMDB backed Movie and TV Series libraries and TMDB orphans.");
         }
 
@@ -162,16 +162,19 @@ public class ImdbDockerImplementation extends Implementation {
         Logger.info("Starting IMDB Watchdog");
         Logger.info("Plex data dir: " + plexdata.toAbsolutePath().toString());
 
-        var caches = Map.of("tmdb", KeyValueStore.of(Main.PWD.resolve("cache-tmdb2imdb.json")),
-                            "tmdb-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tmdbBlacklist.json")),
-                            "tmdb-series", KeyValueStore.of(Main.PWD.resolve("cache-tmdbseries2imdb.json")),
-                            "tmdb-series-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tmdbseriesBlacklist.json")),
-                            "tvdb", KeyValueStore.of(Main.PWD.resolve("cache-tvdb2imdb.json")),
-                            "tvdb-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tvdbBlacklist.json")),
-                            "tvdb-movie", KeyValueStore.of(Main.PWD.resolve("cache-tvdbMovie.json")),
-                            "tvdb-movie-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tvdbMovieBlacklist.json")),
-                            "new-agent-mapping", KeyValueStore.of(Main.PWD.resolve("new-agent-mapping.json")),
-                            "tvdb-legacy-mapping", KeyValueStore.of(Main.PWD.resolve("tvdb-legacy-mapping.json")));
+        var caches = Map.ofEntries(
+                Map.entry("tmdb", KeyValueStore.of(Main.PWD.resolve("cache-tmdb2imdb.json"))),
+                Map.entry("tmdb-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tmdbBlacklist.json"))),
+                Map.entry("tmdb-series", KeyValueStore.of(Main.PWD.resolve("cache-tmdbseries2imdb.json"))),
+                Map.entry("tmdb-series-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tmdbseriesBlacklist.json"))),
+                Map.entry("tvdb", KeyValueStore.of(Main.PWD.resolve("cache-tvdb2imdb.json"))),
+                Map.entry("tvdb-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tvdbBlacklist.json"))),
+                Map.entry("tvdb-movie", KeyValueStore.of(Main.PWD.resolve("cache-tvdbMovie.json"))),
+                Map.entry("tvdb-movie-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tvdbMovieBlacklist.json"))),
+                Map.entry("new-agent-mapping", KeyValueStore.of(Main.PWD.resolve("new-agent-mapping.json"))),
+                Map.entry("tvdb-legacy-mapping", KeyValueStore.of(Main.PWD.resolve("tvdb-legacy-mapping.json"))),
+                Map.entry("tmdb-episode", KeyValueStore.of(Main.PWD.resolve("cache-tmdbepisode2imdb.json"))),
+                Map.entry("tmdb-episode-blacklist", KeyValueStore.of(Main.PWD.resolve("cache-tmdbepisodeBlacklist.json"))));
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             try {
@@ -252,6 +255,8 @@ public class ImdbDockerImplementation extends Implementation {
             KeyValueStore.expiredCheck(30, caches.get("tmdb-blacklist"));
             KeyValueStore.expiredCheck(30, caches.get("tvdb-movie-blacklist"));
             KeyValueStore.expiredCheck(3, caches.get("tvdb-legacy-mapping"));
+            // Short: TMDB often adds the IMDB id of a new episode days after it aired
+            KeyValueStore.expiredCheck(3, caches.get("tmdb-episode-blacklist"));
 
             List<Library> libraries = new ArrayList<>();
             ImdbLibraryMetadata metadata = null;

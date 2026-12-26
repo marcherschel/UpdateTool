@@ -1,0 +1,110 @@
+{
+ "fixture": "mixed",
+ "patch": "mixed-tmdb-tv",
+ "items": [
+  {
+   "id": 39153,
+   "kind": "show",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": "tt6510950",
+   "field": "audience_rating"
+  },
+  {
+   "id": 39154,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 39155,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": "tt6736424",
+   "field": "audience_rating"
+  },
+  {
+   "id": 39156,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": "tt6772756",
+   "field": "audience_rating"
+  },
+  {
+   "id": 39157,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": "tt6772758",
+   "field": "audience_rating"
+  },
+  {
+   "id": 75615,
+   "kind": "season",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 75616,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": "tt8763594",
+   "field": "audience_rating"
+  },
+  {
+   "id": 75617,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb",
+   "imdb": "tt10524390",
+   "field": "audience_rating"
+  },
+  {
+   "id": 75618,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb-mismatch",
+   "imdb": "tt10524394",
+   "field": "audience_rating"
+  },
+  {
+   "id": 42635,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb-fallback",
+   "imdb": "tt3461732",
+   "field": "audience_rating"
+  },
+  {
+   "id": 42633,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb-no-imdb",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 42634,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb-no-imdb",
+   "imdb": null,
+   "field": "audience_rating"
+  },
+  {
+   "id": 80411,
+   "kind": "episode",
+   "section": 6,
+   "path": "new-tv-agent-tmdb-no-imdb",
+   "imdb": null,
+   "field": "audience_rating"
+  }
+ ]
+}
