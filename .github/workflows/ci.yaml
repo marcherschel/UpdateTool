@@ -135,16 +135,16 @@ jobs:
       # The scenarios in shards of at most 14: one runner per shard (and platform) instead of one
       # per scenario. They are dealt out round-robin, so the shards differ by one scenario at most
       # (21 scenarios: 11 + 10, not 14 + 7). Platforms under QEMU run several times slower and get
-      # twice the shards (list_emulated; 21 scenarios: 6 + 5 + 5 + 5).
+      # two shards more (list_emulated; 21 scenarios: 6 + 5 + 5 + 5).
       - id: list
         run: |
           shards() {
-            e2e/run.sh --list | jq -Rnc --argjson factor "$1" '[inputs] | length as $len
-              | ((($len + 13) / 14 | floor) * $factor | [., $len] | min) as $k
+            e2e/run.sh --list | jq -Rnc --argjson extra "$1" '[inputs] | length as $len
+              | ((($len + 13) / 14 | floor) + $extra | [., $len] | min) as $k
               | [range(0; $k) as $i | [.[range($i; $len; $k)]]]
               | length as $n | to_entries | map({name: "shard \(.key + 1)/\($n)", scenarios: (.value | join(" "))})'
           }
-          { echo "list=$(shards 1)"; echo "list_emulated=$(shards 2)"; } >> "$GITHUB_OUTPUT"
+          { echo "list=$(shards 0)"; echo "list_emulated=$(shards 2)"; } >> "$GITHUB_OUTPUT"
 
   # The image is built and e2e-tested on every platform it is released for, so a Plex SQLite
   # (FLAVOUR) or Java runtime that does not work on one of them fails here, before any release.
