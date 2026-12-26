@@ -6,6 +6,8 @@ name: auto-release
 # updates. Hand-made changes that ship are never released this way: they need hand-written notes,
 # so the run only lists them (hack/auto-release.sh has the rules).
 # A manual run can be a dry run that only prints the decision.
+# Only the tool is ever released here, never the GUI: release-gui.yaml stays manual, and GUI-only
+# updates (updatetool-gui/, JavaFX) do not count as shipping.
 
 on:
   schedule:
