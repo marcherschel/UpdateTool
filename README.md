@@ -89,7 +89,7 @@ In my library with 1800 movies it transformed entries for 698 items and 1000+ en
 
 # Docker
 
-Docker is on [dockerhub](https://hub.docker.com/r/mynttt/updatetool) (`linux/amd64`, `linux/arm64`). Every release image comes with an SBOM, build provenance and a cosign signature, see [Verifying a release](#verifying-a-release).
+Docker is on [dockerhub](https://hub.docker.com/r/mynttt/updatetool) (`linux/amd64`, `linux/arm64`, `linux/arm/v7`). Every release image comes with an SBOM, build provenance and a cosign signature, see [Verifying a release](#verifying-a-release).
 
 ## Environment Variables Guide
 
@@ -97,6 +97,7 @@ Name | Description
 :-------------------------:|:-------------------------:|
 `RESTART_ON_CRASH`|Automatically restarts the tool within the docker in case a crash is encountered. This must be set to `true` to have any effect. Once a crash is encountered, the docker container will not stop anymore but instead wait 10 seconds before trying to launch the tool again.
 `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS`|Allows to use the non-standard Plex SQLite3 version that diverged so strongly from the vanilla flavour that write operations with vanilla SQLite3 can cause database corruptions! Set this to `true` in the docker when using a version >= 1.6.0! This is the only way to be safe from corruptions as Plex continues to diverge from compatibility with vanilla SQLite3! If you're not using a docker version make sure that this points to the `Plex Media Server/Plex SQLite` binary that is located in the main Plex folder next to the `Plex Media Server` executable.
+`ALLOW_WRITES_WITHOUT_PLEX_SQLITE`|Set to `true` to run with `USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS` turned off. UpdateTool then writes to the Plex database through its **bundled JDBC driver** (sqlite-jdbc, vanilla SQLite) instead of **Plex's own SQLite binary**. Vanilla SQLite lacks Plex's custom extensions (ICU collations, its own full text search setup), so these writes can corrupt the Plex database. Without this variable, UpdateTool refuses to start without Plex's SQLite. Not recommended.
 `OVERRIDE_DATABASE_LOCATION`|Overrides the path where UpdateTool looks for the Plex database. The database needs to be contained in this folder. Useful if a docker container uses a volume and a different path structure. ([more here](#override-the-database-location))
 `TMDB_API_KEY`|Enables TMDB Movie/Series library processing and TMDB resolution for the new TV Show agent. Accepts either the API Key or the API Read Access Token from [your TMDB API settings](https://www.themoviedb.org/settings/api): both give access to the same data, use whichever you have
 `TVDB_API_KEY`|Enables TVDB Series library processing using either the v3 legacy key or the v4 pin

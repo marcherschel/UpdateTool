@@ -21,6 +21,9 @@ fi
 
 scenario=${1:?usage: e2e/run.sh <scenario> [image]}
 image=${2:-updatetool:e2e}
+# The image's own platform, passed to every run of it: on a host of another architecture (arm/v7
+# under QEMU in CI) docker then runs it without a platform mismatch warning per container.
+platform=$(docker image inspect -f '{{.Os}}/{{.Architecture}}{{with .Variant}}/{{.}}{{end}}' "$image")
 # renovate: datasource=docker depName=python
 mock_image=python:3-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
@@ -64,7 +67,7 @@ openssl x509 -req -in "$out/certs/mock.csr" -CA "$out/certs/ca.pem" -CAkey "$out
     -days 1 -extfile <(printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\n' "$san") -out "$out/certs/mock.pem" 2>/dev/null
 # The JRE's default trust store (for the real IMDb) plus the e2e CA (for the mock). keytool
 # comes from the image's own JRE: nothing Java is needed on the host.
-docker run --rm --user "$uid" -v "$out/certs:/certs" --entrypoint bash "$image" -c \
+docker run --rm --platform "$platform" --user "$uid" -v "$out/certs:/certs" --entrypoint bash "$image" -c \
     'cp "$JAVA_HOME/lib/security/cacerts" /certs/truststore.p12 && chmod u+w /certs/truststore.p12 &&
      keytool -importcert -noprompt -alias e2e-ca -file /certs/ca.pem -keystore /certs/truststore.p12 -storepass changeit' >/dev/null
 
@@ -77,7 +80,7 @@ done
 sql="$sql /e2e/fixtures/reset-ratings.sql"
 db_dir="$out/plexdata/Plug-in Support/Databases"
 plex_sqlite() {
-    docker run --rm --user "$uid" -v "$e2e:/e2e:ro" -v "$db_dir:/db" --entrypoint bash "$image" -c "$1"
+    docker run --rm --platform "$platform" --user "$uid" -v "$e2e:/e2e:ro" -v "$db_dir:/db" --entrypoint bash "$image" -c "$1"
 }
 # A copy of the database with everything from the WAL in it, for assert.py.
 snapshot() {
@@ -124,7 +127,7 @@ for run in $(seq "$runs"); do
         plex_sqlite "set -e; for f in $between; do '/usr/app/plexsqlitedriver/Plex SQLite' /db/com.plexapp.plugins.library.db < \$f >/dev/null; done"
     fi
     : > "$out/mock/requests.jsonl"
-    docker run -d --name "$tool" --network "$net" --user "$uid" \
+    docker run -d --name "$tool" --platform "$platform" --network "$net" --user "$uid" \
         -v "$out/plexdata:/plexdata" -v "$out/config:/config" -v "$out/certs:/certs:ro" \
         -e JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=/certs/truststore.p12 -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12" \
         "${env_args[@]}" "$image" >/dev/null

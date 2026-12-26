@@ -1,0 +1,117 @@
+name: e2e-platform
+
+# The Docker image for one platform and the e2e suite against it, called by ci.yaml once per
+# platform. The shards only wait for this platform's image, not for the slowest one.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to test (empty: the commit that triggered the caller)"
+        type: string
+        default: ""
+      name:
+        description: "Short platform name for artifacts and caches (amd64, arm64, armv7)"
+        type: string
+        required: true
+      docker:
+        description: "Docker platform (linux/amd64, linux/arm64, linux/arm/v7)"
+        type: string
+        required: true
+      runner:
+        description: "Runner label"
+        type: string
+        required: true
+      qemu:
+        description: "Emulate the platform with QEMU (it is not the runner's own)"
+        type: boolean
+        default: false
+      shards:
+        description: "JSON list of {name, scenarios} from ci.yaml's e2e-scenarios job"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  image:
+    name: Docker image
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.qemu && 45 || 20 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: inputs.qemu
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: updatetool-docker/Dockerfile
+          platforms: ${{ inputs.docker }}
+          tags: updatetool:e2e
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          cache-from: type=gha,scope=image-${{ inputs.name }}
+          cache-to: type=gha,scope=image-${{ inputs.name }},mode=max
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ inputs.name }}
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  # Each scenario runs UpdateTool in the image against a Plex database built from
+  # e2e/fixtures, with TMDB/TVDB mocked through Docker DNS aliases and the real IMDb.
+  # A shard runs its scenarios one after another and fails if any of them fails.
+  e2e:
+    name: e2e (${{ matrix.shard.name }})
+    needs: image
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.qemu && 120 || 30 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: inputs.qemu
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ inputs.name }}
+          path: ${{ runner.temp }}
+      - run: docker load -i "$RUNNER_TEMP/image.tar"
+      - name: Run scenarios
+        env:
+          SCENARIOS: ${{ matrix.shard.scenarios }}
+        run: |
+          failed=()
+          for scenario in $SCENARIOS; do
+            echo "::group::$scenario"
+            e2e/run.sh "$scenario" updatetool:e2e || failed+=("$scenario")
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            for scenario in "${failed[@]}"; do echo "::error title=e2e scenario failed::$scenario"; done
+            exit 1
+          fi
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ inputs.name }}-shard-${{ strategy.job-index }}
+          path: |
+            e2e/out/*/*.log
+            e2e/out/*/*.jsonl
+            e2e/out/*/config/*.log
+          retention-days: 7

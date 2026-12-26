@@ -61,7 +61,7 @@
   },
   "jdbc-bypass": {
     "fixture": "mixed",
-    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS": "false", "HACK_TO_BYPASS_THIS_ON_ARM_BUILDS": "yes"},
+    "env": {"UNLOCK_FOR_NEW_TV_AGENT": "6", "USE_PLEX_SQLITE_BINARY_FOR_WRITE_ACCESS": "false", "ALLOW_WRITES_WITHOUT_PLEX_SQLITE": "true"},
     "keys": ["tmdb"],
     "expect": ["imdb-tag", "new-tv-agent", "tmdb-only", "legacy-tmdb", "legacy-tmdb-tv"]
   },
