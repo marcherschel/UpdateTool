@@ -1,0 +1,12 @@
+# Generated release notes (gh release create --generate-notes in release-tool.yaml and
+# release-gui.yaml). The pull request that moves an update channel (VERSION,
+# updatetool-gui/VERSION; "Release UpdateTool X.Y.Z") is merged after tag X.Y.Z, so it would show
+# up in the next release's notes. hack/update-channel.sh labels it "release" and it is left out here.
+changelog:
+  exclude:
+    labels:
+      - release
+  categories:
+    - title: What's Changed
+      labels:
+        - "*"
