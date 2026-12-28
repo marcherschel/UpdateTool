@@ -8,6 +8,8 @@
 #   changelog: optional CHANGELOG.md entry; the same pull request adds it as "## <version>" above
 #   the latest release section (below "## Unreleased", which stays on top). The automated
 #   dependency releases (auto-release.yaml) pass one.
+# The pull request is labelled "release": .github/release.yml leaves it out of generated release
+# notes (it is merged after the tag, so it would otherwise show up in the next release).
 # Needs GH_TOKEN and GITHUB_REPOSITORY.
 set -euo pipefail
 file=$1 version=$2 title=$3 changelog=${4:-}
@@ -41,6 +43,9 @@ if [ -n "$changelog" ]; then
     body+=$'\n\nAlso adds the release to `CHANGELOG.md`.'
 fi
 
-pr=$(gh pr create --repo "$repo" --base main --head "$branch" --title "$title" --body "$body")
+label=release
+gh label create "$label" --repo "$repo" --color ededed \
+    --description "Update channel pull request, left out of release notes" >/dev/null 2>&1 || true
+pr=$(gh pr create --repo "$repo" --base main --head "$branch" --title "$title" --body "$body" --label "$label")
 gh pr merge "$pr" --repo "$repo" --auto --squash --delete-branch
 echo "opened ${pr} (auto-merge once ci is green)"
