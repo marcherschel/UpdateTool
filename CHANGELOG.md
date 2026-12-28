@@ -1,3 +1,7 @@
+## 3.2.1
+- automated dependency updates only, no functional changes:
+  - Update plexinc/pms-docker Docker tag to v1.43.6.11212-fa660d0cd (#181)
+
 ## 3.2.0
 - fixed episodes of the legacy TheTVDB agent resolved through the TVDB v4 API sometimes getting no IMDB rating: once a season's episodes were looked up, the other episodes of that season took the TVDB episode id for an IMDB id
 - new Plex TV Show agent: shows and episodes that only have a TMDB id (everything Plex matched since it dropped TheTVDB on 2026-12-03) are now resolved through TMDB when `TMDB_API_KEY` is set [[141](https://github.com/marcherschel/UpdateTool/issues/141)]
